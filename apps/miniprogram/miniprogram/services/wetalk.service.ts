@@ -42,7 +42,7 @@ function isWeakWetalkCover(url: string): boolean {
     value.includes('care.png') ||
     value.includes('placeholder') ||
     value.includes('news-001-cover') ||
-    value.includes('wetalk-coverpage.png')
+    value.includes('wetalk-coverpage.')
   );
 }
 

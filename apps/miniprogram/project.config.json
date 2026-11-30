@@ -69,6 +69,10 @@
       {
         "type": "folder",
         "value": "source-pages"
+      },
+      {
+        "type": "folder",
+        "value": "source-assets"
       }
     ],
     "include": [

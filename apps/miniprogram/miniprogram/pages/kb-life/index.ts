@@ -71,7 +71,7 @@ async function locationHasContent(load: () => Promise<boolean>): Promise<boolean
   }
 }
 /** 与 WeTalk 二级页 Magazine 卡片封面一致 */
-const WETALK_MAGAZINE_COVER = '/subpackages/kb-life/assets/images/wetalk-coverpage.png';
+const WETALK_MAGAZINE_COVER = '/subpackages/kb-life/assets/images/wetalk-coverpage.jpg';
 
 Page({
   data: {

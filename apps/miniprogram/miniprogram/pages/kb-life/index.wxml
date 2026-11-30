@@ -69,7 +69,7 @@
     <view wx:else class="life-banner" bindtap="onCarePlaceholderTap">
       <image
         class="life-banner__image life-banner__image--placeholder"
-        src="/assets/images/kb-life/activities-in-china.png"
+        src="/assets/images/kb-life/activities-in-china.jpg"
         mode="aspectFill"
       ></image>
     </view>

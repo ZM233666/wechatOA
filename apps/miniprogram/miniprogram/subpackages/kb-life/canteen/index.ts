@@ -1,5 +1,5 @@
 import { getCanteen, type CanteenSection } from '../../../services/kb-life.service';
-import { KB_LIFE_NO_CONTENT_DESC, KB_LIFE_NO_CONTENT_TITLE } from '../../../constants/kb-life-empty';
+import { KB_LIFE_NO_CONTENT_DESC, KB_LIFE_NO_CONTENT_TITLE } from '../constants/kb-life-empty';
 import { friendlyUnavailablePageData, logPageLoadIssue, standbyContentFields } from '../../../utils/friendly-page-error';
 import { resolveCampusLocation } from '../../../utils/campus-location';
 import { handleIdentityAccessFailure } from '../../../utils/identity-access';
