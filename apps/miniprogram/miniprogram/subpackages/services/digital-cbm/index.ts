@@ -1,4 +1,4 @@
-const DIGITAL_CBM_URL = 'https://web-mzrcoxdq.sealosgzg.site';
+import { DIGITAL_CBM_URL } from '../../../constants/digital-cbm';
 
 Page({
   data: {

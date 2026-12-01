@@ -1,3 +1,4 @@
+import { DIGITAL_CBM_URL } from '../constants/digital-cbm';
 import {
   TAB_CACHE_FRESH_MS,
   TAB_CACHE_KEYS,
@@ -239,7 +240,7 @@ export async function enrichHeroCardsOnlineStatus(
 export async function getServices(): Promise<ServicesPageView> {
   const identityRevision = getIdentitySessionRevision();
   const cacheKey = TAB_CACHE_KEYS.services(identityRevision);
-  return withPersistedStaleWhileRevalidate(cacheKey, TAB_CACHE_FRESH_MS, TAB_CACHE_STALE_MS, async () => {
+  const view = await withPersistedStaleWhileRevalidate(cacheKey, TAB_CACHE_FRESH_MS, TAB_CACHE_STALE_MS, async () => {
     const data = await get<ServicesPageDto>(API_ENDPOINTS.services);
     const heroCards = data.heroCards.map((item) => ({
       id: item.id,
@@ -250,17 +251,21 @@ export async function getServices(): Promise<ServicesPageView> {
       image: toAssetUrl(item.coverImage),
       icon: toAssetUrl(item.icon),
       iconTone: item.iconTone,
-      externalUrl: item.externalUrl?.trim() || undefined,
+      externalUrl:
+        item.externalUrl?.trim() || (item.id === 'digital-cbm' ? DIGITAL_CBM_URL : undefined),
       showOnline: false,
     }));
-    const heroCardsWithOnline = await enrichHeroCardsOnlineStatus(heroCards);
     return {
-      heroCards: heroCardsWithOnline,
+      heroCards,
       insightCovers: await Promise.all(
         data.insightCovers.map((item) => withInsightPageCover(mapInsightCover(item))),
       ),
     };
   });
+  return {
+    ...view,
+    heroCards: await enrichHeroCardsOnlineStatus(view.heroCards),
+  };
 }
 
 export async function getInsightReports(): Promise<InsightCover[]> {
