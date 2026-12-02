@@ -58,9 +58,16 @@ page {
 
 .fin-hub__heading {
   display: block;
-  font-size: 28rpx;
+  font-size: 40rpx;
   font-weight: 700;
   color: #003b70;
+  margin-bottom: 8rpx;
+}
+
+.fin-hub__heading-sub {
+  display: block;
+  font-size: 24rpx;
+  color: #6b7280;
   margin-bottom: 20rpx;
 }
 

@@ -1,8 +1,6 @@
 import {
-  getNewsCategories,
   getNewsList,
   prefetchNewsDetails,
-  type NewsCategoryView,
   type NewsListItemView,
 } from '../../services/news.service';
 import { getApiBaseUrl } from '../../config/env';
@@ -13,8 +11,6 @@ Page({
   data: {
     apiBaseUrl: getApiBaseUrl(),
     newsList: [] as NewsListItemView[],
-    categories: [] as NewsCategoryView[],
-    activeCategory: 'all',
     keyword: '',
     pageStatus: 'loading' as 'loading' | 'success' | 'empty' | 'error',
     errorText: '',
@@ -49,22 +45,7 @@ Page({
   },
 
   async bootstrap() {
-    const categoriesRequest = getNewsCategories();
     void this.loadNews(true);
-    try {
-      const categories = await categoriesRequest;
-      if (!this.data.pageAlive) {
-        return;
-      }
-      this.setData({ categories: categories.length ? categories : [{ id: 'all', name: '全部', articleCount: 0 }] });
-    } catch {
-      if (!this.data.pageAlive) {
-        return;
-      }
-      this.setData({
-        categories: [{ id: 'all', name: '全部', articleCount: 0 }],
-      });
-    }
   },
 
   async loadNews(reset: boolean) {
@@ -106,7 +87,6 @@ Page({
       const result = await getNewsList({
         page,
         pageSize: 5,
-        category: this.data.activeCategory,
         keyword: this.data.keyword.trim() || undefined,
       });
       if (!this.data.pageAlive) {
@@ -125,9 +105,9 @@ Page({
         requesting: false,
         pageStatus: newsList.length === 0 ? 'empty' : 'success',
         ...(newsList.length === 0
-          ? !this.data.keyword.trim() && this.data.activeCategory === 'all'
+          ? !this.data.keyword.trim()
             ? standbyContentFields()
-            : { emptyTitle: '暂无匹配资讯', emptyDesc: '换个分类或关键词再试试', errorText: '' }
+            : { emptyTitle: '暂无匹配资讯', emptyDesc: '换个关键词再试试', errorText: '' }
           : { emptyTitle: '', emptyDesc: '', errorText: '' }),
       });
       prefetchNewsDetails(result.items.slice(0, 3).map((item) => item.id));
@@ -152,15 +132,6 @@ Page({
         ...(reset ? friendlyUnavailablePageData() : {}),
       });
     }
-  },
-
-  onCategoryTap(event: WechatMiniprogram.TouchEvent) {
-    const { id } = event.currentTarget.dataset as { id?: string };
-    if (!id || id === this.data.activeCategory || this.data.requesting) {
-      return;
-    }
-    this.setData({ activeCategory: id });
-    void this.loadNews(true);
   },
 
   onSearchInput(event: WechatMiniprogram.Input) {

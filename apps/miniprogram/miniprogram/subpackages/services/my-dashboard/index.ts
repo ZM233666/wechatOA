@@ -1,7 +1,7 @@
 import { buildServiceFeatureIntroUrl } from '../../../constants/routes';
+import { isIdentityGuardBypassEnabled } from '../../../config/env';
 import { getMyDashboardModules, type MyDashboardModule } from '../../../services/services.service';
-import { handleIdentityAccessFailure, rejectUnboundIdentityAccess } from '../../../utils/identity-access';
-import { friendlyUnavailablePageData, logPageLoadIssue } from '../../../utils/friendly-page-error';
+import { isEmployeeIdentity } from '../../../utils/identity-access';
 
 const MODULE_DESCRIPTIONS: Record<string, string> = {
   'ftq-system':
@@ -16,7 +16,8 @@ Page({
   },
 
   onLoad() {
-    if (rejectUnboundIdentityAccess('/pages/services/index', 'My Dashboard')) {
+    if (!isIdentityGuardBypassEnabled() && !isEmployeeIdentity()) {
+      wx.redirectTo({ url: buildServiceFeatureIntroUrl('fast-phm') });
       return;
     }
     void this.loadModules();
@@ -26,19 +27,16 @@ Page({
     this.setData({ pageStatus: 'loading', errorText: '' });
     try {
       const modules = await getMyDashboardModules();
-      this.setData({
-        modules,
-        pageStatus: modules.length ? 'success' : 'empty',
-        ...(modules.length
-          ? { emptyTitle: '', emptyDesc: '' }
-          : { emptyTitle: '暂无系统模块', emptyDesc: '当前没有可展示的系统模块。' }),
-      });
-    } catch (error) {
-      logPageLoadIssue('my-dashboard', error);
-      if (handleIdentityAccessFailure(error, { title: 'My Dashboard' })) {
+      if (!modules.length) {
+        wx.redirectTo({ url: buildServiceFeatureIntroUrl('fast-phm') });
         return;
       }
-      this.setData(friendlyUnavailablePageData());
+      this.setData({
+        modules,
+        pageStatus: 'success',
+      });
+    } catch {
+      wx.redirectTo({ url: buildServiceFeatureIntroUrl('fast-phm') });
     }
   },
 

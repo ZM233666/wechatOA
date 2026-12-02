@@ -2,7 +2,7 @@
   "name": "wechat-official-account",
   "version": "0.1.0",
   "private": true,
-  "description": "微信小程序 + DVAdmin Portal + Django/DRF 后端 Monorepo（开发阶段含 Mock API；apps/server 为停扩的旧 NestJS 骨架）",
+  "description": "微信小程序 + DVAdmin Portal + Django/DRF 后端 Monorepo（apps/server 为停扩的旧 NestJS 骨架）",
   "packageManager": "pnpm@10.26.2",
   "engines": {
     "node": ">=20"
@@ -13,14 +13,7 @@
     "typecheck": "pnpm --filter @app/server typecheck && pnpm --filter @app/miniprogram typecheck && pnpm --filter @app/shared typecheck",
     "typecheck:server": "pnpm --filter @app/server typecheck",
     "typecheck:miniprogram": "pnpm --filter @app/miniprogram typecheck",
-    "dev:mock": "pnpm --filter mock-server dev",
     "build:shared": "pnpm --filter @app/shared build",
-    "build:mock": "pnpm run build:shared && pnpm --filter mock-server build",
-    "start:mock": "pnpm --filter mock-server start",
-    "typecheck:mock": "pnpm --filter mock-server typecheck",
-    "validate:mock": "pnpm --filter mock-server validate:fixtures",
-    "test:mock": "pnpm --filter mock-server test",
-    "test:start:mock": "pnpm --filter mock-server test:start",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -29,10 +22,7 @@
   "_scriptNotes": {
     "dev:server": "兼容/参考：启动旧 NestJS 骨架（已停扩，非正式后端）",
     "build:server": "兼容/参考：构建旧 NestJS 骨架",
-    "typecheck:server": "兼容/参考：仅检查旧 NestJS 骨架类型",
-    "dev:mock": "开发默认：启动 Mock API（小程序联调）",
-    "build:mock": "构建 Mock Server（含 shared）",
-    "start:mock": "启动已构建的 Mock Server"
+    "typecheck:server": "兼容/参考：仅检查旧 NestJS 骨架类型"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",

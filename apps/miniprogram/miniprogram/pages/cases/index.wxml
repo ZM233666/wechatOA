@@ -2,7 +2,8 @@
   <nav-brand title="Project Cases" show-back="{{true}}"></nav-brand>
 
   <view class="cases">
-    <text class="cases__heading">Project Cases</text>
+    <text class="cases__heading">项目案例</text>
+    <text class="cases__heading-sub">Project Cases</text>
     <content-skeleton wx:if="{{pageStatus === 'loading'}}" variant="list"></content-skeleton>
     <view wx:elif="{{pageStatus === 'empty'}}" bindtap="onRetry">
       <empty-state title="{{emptyTitle || '更多内容，即将与你分享'}}" description="{{emptyDesc}}"></empty-state>

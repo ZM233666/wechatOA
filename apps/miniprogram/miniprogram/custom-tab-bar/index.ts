@@ -1,10 +1,20 @@
-import { TAB_BAR_ITEMS } from '../constants/routes';
+import { TAB_BAR_ITEMS, resolveTabKeyFromStack } from '../constants/routes';
 import type { TabRouteKey } from '../types/navigation';
 
 Component({
   data: {
     tabs: TAB_BAR_ITEMS,
     activeKey: 'home' as TabRouteKey,
+  },
+  lifetimes: {
+    attached() {
+      this.setData({ activeKey: resolveTabKeyFromStack() });
+    },
+  },
+  pageLifetimes: {
+    show() {
+      this.setData({ activeKey: resolveTabKeyFromStack() });
+    },
   },
   methods: {
     onTabTap(event: WechatMiniprogram.TouchEvent) {

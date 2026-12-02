@@ -1,5 +1,5 @@
 import { syncCustomTabBar } from '../../utils/custom-tab-bar';
-import { COMING_SOON_TOAST, MY_DASHBOARD_PAGE_PATH } from '../../constants/routes';
+import { COMING_SOON_TOAST } from '../../constants/routes';
 import {
   enrichHeroCardsOnlineStatus,
   getInsightReports,
@@ -8,7 +8,6 @@ import {
   type InsightCover,
   type ServiceHeroCard,
 } from '../../services/services.service';
-import { hasStoredIdentityBinding, isEmployeeIdentity } from '../../utils/identity-access';
 import {
   bindIdentitySessionRefresh,
   refreshIfIdentitySessionChanged,
@@ -180,20 +179,8 @@ Page({
     const card =
       Number.isInteger(cardIndex) && cardIndex >= 0 ? this.data.heroCards[cardIndex] : undefined;
     const feature = resolveServiceHeroFeature(heroId || card?.id, title || card?.title);
-    if (feature === 'digital-cbm') {
-      if (isEmployeeIdentity()) {
-        wx.navigateTo({ url: '/subpackages/services/digital-cbm/index' });
-        return;
-      }
-      openServiceFeatureIntro('digital-cbm');
-      return;
-    }
-    if (feature === 'fast-phm') {
-      if (!hasStoredIdentityBinding()) {
-        openServiceFeatureIntro('fast-phm');
-        return;
-      }
-      wx.navigateTo({ url: MY_DASHBOARD_PAGE_PATH });
+    if (feature === 'digital-cbm' || feature === 'fast-phm') {
+      openServiceFeatureIntro(feature);
       return;
     }
     this.onComingSoon();

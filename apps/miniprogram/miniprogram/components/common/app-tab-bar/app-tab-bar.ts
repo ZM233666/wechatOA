@@ -1,4 +1,4 @@
-import { TAB_BAR_ITEMS, inferTabRouteKey } from '../../../constants/routes';
+import { TAB_BAR_ITEMS, resolveTabKeyFromStack } from '../../../constants/routes';
 import type { TabRouteKey } from '../../../types/navigation';
 
 Component({
@@ -15,13 +15,11 @@ Component({
   },
   lifetimes: {
     attached() {
-      const pages = getCurrentPages();
-      const route = pages[pages.length - 1]?.route ?? '';
       const fromProp = (this.properties.active || '').trim() as TabRouteKey;
       const activeKey =
         fromProp && TAB_BAR_ITEMS.some((tab) => tab.key === fromProp)
           ? fromProp
-          : inferTabRouteKey(route);
+          : resolveTabKeyFromStack();
       this.setData({ activeKey });
     },
   },

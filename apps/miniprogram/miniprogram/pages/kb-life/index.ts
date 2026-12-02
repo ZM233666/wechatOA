@@ -24,6 +24,7 @@ import {
 } from '../../utils/kb-life-access';
 import {
   hasStoredIdentityBinding,
+  isIdentityAuthError,
   openAccessDeniedPage,
   openIdentityBindingInProfile,
 } from '../../utils/identity-access';
@@ -43,6 +44,42 @@ import { preDownloadSubpackage } from '../../utils/preload';
 
 const KB_LIFE_REFRESH_INTERVAL_MS = 60_000;
 const LOCATION_CAMPUS_IDS = new Set(['campus-map', 'shuttle-bus', 'cafeteria', 'holiday']);
+const CAMPUS_AVAILABILITY_STORAGE_KEY = 'kbLifeCampusAvailability';
+
+function readStoredCampusAvailability(location: string): Record<string, boolean> | null {
+  if (!location) {
+    return null;
+  }
+  try {
+    const stored = wx.getStorageSync(CAMPUS_AVAILABILITY_STORAGE_KEY) as
+      | Record<string, Record<string, boolean>>
+      | '';
+    const value = stored && typeof stored === 'object' ? stored[location] : null;
+    if (!value || typeof value !== 'object') {
+      return null;
+    }
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredCampusAvailability(location: string, availability: Record<string, boolean>) {
+  if (!location) {
+    return;
+  }
+  try {
+    const stored = wx.getStorageSync(CAMPUS_AVAILABILITY_STORAGE_KEY);
+    const all =
+      stored && typeof stored === 'object'
+        ? (stored as Record<string, Record<string, boolean>>)
+        : {};
+    all[location] = availability;
+    wx.setStorageSync(CAMPUS_AVAILABILITY_STORAGE_KEY, all);
+  } catch {
+    // ignore storage failures
+  }
+}
 
 type CampusServiceItem = CampusService & { openable: boolean };
 
@@ -51,11 +88,10 @@ function withCampusOpenable(
   availability: Record<string, boolean> | null,
   checking: boolean,
 ): CampusServiceItem[] {
-  const visitor = shouldBlockCampusServicesForVisitor();
   return services.map((item) => {
     const scoped = LOCATION_CAMPUS_IDS.has(item.id);
     const openable =
-      Boolean(item.path) && (visitor || !scoped || (!checking && availability?.[item.id] === true));
+      Boolean(item.path) && (!scoped || (!checking && availability?.[item.id] === true));
     return { ...item, openable };
   });
 }
@@ -64,6 +100,9 @@ async function locationHasContent(load: () => Promise<boolean>): Promise<boolean
   try {
     return await load();
   } catch (error) {
+    if (isIdentityAuthError(error)) {
+      return false;
+    }
     if (error instanceof RequestError && (error.statusCode === 404 || error.statusCode === 400)) {
       return false;
     }
@@ -71,7 +110,7 @@ async function locationHasContent(load: () => Promise<boolean>): Promise<boolean
   }
 }
 /** 与 WeTalk 二级页 Magazine 卡片封面一致 */
-const WETALK_MAGAZINE_COVER = '/subpackages/kb-life/assets/images/wetalk-coverpage.jpg';
+const WETALK_MAGAZINE_COVER = '/assets/images/kb-life/wetalk-coverpage.jpg';
 
 Page({
   data: {
@@ -116,12 +155,18 @@ Page({
         locations: persisted.locations,
         locationIndex,
         selectedLocation,
-        campusServices: withCampusOpenable(persisted.campusServices, null, true),
+        campusServices: withCampusOpenable(
+          persisted.campusServices,
+          readStoredCampusAvailability(selectedLocation),
+          !readStoredCampusAvailability(selectedLocation),
+        ),
         employeeServices: persisted.employeeServices,
         pageStatus: 'success',
-        wetalkFeatured,
-        shareTitle: wetalkFeatured?.title || 'WeTalk E-Magazine',
-        shareImage: wetalkFeatured?.image || '',
+        wetalkFeatured: shouldBlockWetalkForNonEmployee() ? null : wetalkFeatured,
+        shareTitle: wetalkFeatured?.title || 'WeTalk News',
+        shareImage: shouldBlockWetalkForNonEmployee()
+          ? WETALK_MAGAZINE_COVER
+          : wetalkFeatured?.image || '',
       });
       (this as unknown as { _lastEntriesLoadedAt?: number })._lastEntriesLoadedAt = Date.now();
     }
@@ -181,6 +226,7 @@ Page({
       const [result] = await Promise.all([getKbLifeEntries(), this.loadWetalkFeatured()]);
       const selectedLocation = getStoredCampusLocation(result.locations);
       const locationIndex = Math.max(result.locations.indexOf(selectedLocation), 0);
+      const knownAvailability = readStoredCampusAvailability(selectedLocation);
       setStoredCampusLocation(selectedLocation, result.locations);
       (this as unknown as { _lastEntriesLoadedAt?: number })._lastEntriesLoadedAt = Date.now();
       this.setData({
@@ -188,7 +234,11 @@ Page({
         locations: result.locations,
         locationIndex,
         selectedLocation,
-        campusServices: withCampusOpenable(result.campusServices, null, true),
+        campusServices: withCampusOpenable(
+          result.campusServices,
+          knownAvailability,
+          !knownAvailability,
+        ),
         employeeServices: result.employeeServices,
         pageStatus: 'success',
       });
@@ -204,6 +254,14 @@ Page({
 
   /** 上层卡片：仅最近 1 个（接口已按 PDF 时间倒序） */
   async loadWetalkFeatured() {
+    if (shouldBlockWetalkForNonEmployee()) {
+      this.setData({
+        wetalkFeatured: null,
+        shareTitle: 'WeTalk News',
+        shareImage: WETALK_MAGAZINE_COVER,
+      });
+      return null;
+    }
     try {
       const featured = await getWetalkFeatured();
       this.setData({
@@ -263,42 +321,55 @@ Page({
   async refreshCampusAvailability(location: string, services: CampusService[]) {
     const seq = ((this as unknown as { _campusAvailabilitySeq?: number })._campusAvailabilitySeq ?? 0) + 1;
     (this as unknown as { _campusAvailabilitySeq?: number })._campusAvailabilitySeq = seq;
-    if (shouldBlockCampusServicesForVisitor()) {
-      this.setData({ campusServices: withCampusOpenable(services, null, false) });
-      return;
-    }
-    const [campusMap, shuttle, canteen, holiday] = await Promise.all([
-      locationHasContent(async () => {
-        const result = await getCampusMap(location);
-        return result.pages.length > 0 || Boolean(result.image);
+    const availability: Record<string, boolean> = {
+      ...(readStoredCampusAvailability(location) || {}),
+    };
+    const probes: Array<[string, () => Promise<boolean>]> = [
+      [
+        'campus-map',
+        async () => {
+          const result = await getCampusMap(location);
+          return result.pages.length > 0 || Boolean(result.image);
+        },
+      ],
+      [
+        'shuttle-bus',
+        async () => {
+          const result = await getShuttle(location);
+          return result.routes.length > 0 || (result.map?.routes.length ?? 0) > 0;
+        },
+      ],
+      [
+        'cafeteria',
+        async () => {
+          const result = await getCanteen(location);
+          return result.sections.length > 0;
+        },
+      ],
+      [
+        'holiday',
+        async () => {
+          await getHolidayCalendar(location);
+          return true;
+        },
+      ],
+    ];
+    await Promise.all(
+      probes.map(async ([id, load]) => {
+        const open = await locationHasContent(load);
+        if ((this as unknown as { _campusAvailabilitySeq?: number })._campusAvailabilitySeq !== seq) {
+          return;
+        }
+        availability[id] = open;
+        writeStoredCampusAvailability(location, { ...availability });
+        if (this.data.selectedLocation !== location) {
+          return;
+        }
+        this.setData({
+          campusServices: withCampusOpenable(services, availability, false),
+        });
       }),
-      locationHasContent(async () => {
-        const result = await getShuttle(location);
-        return result.routes.length > 0 || (result.map?.routes.length ?? 0) > 0;
-      }),
-      locationHasContent(async () => {
-        const result = await getCanteen(location);
-        return result.sections.length > 0;
-      }),
-      locationHasContent(async () => {
-        await getHolidayCalendar(location);
-        return true;
-      }),
-    ]);
-    if ((this as unknown as { _campusAvailabilitySeq?: number })._campusAvailabilitySeq !== seq) {
-      return;
-    }
-    if (this.data.selectedLocation !== location) {
-      return;
-    }
-    this.setData({
-      campusServices: withCampusOpenable(services, {
-        'campus-map': campusMap,
-        'shuttle-bus': shuttle,
-        cafeteria: canteen,
-        holiday,
-      }, false),
-    });
+    );
   },
 
   onCampusTap(event: WechatMiniprogram.TouchEvent) {

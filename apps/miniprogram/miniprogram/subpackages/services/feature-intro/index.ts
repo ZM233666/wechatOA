@@ -1,5 +1,11 @@
+import { DIGITAL_CBM_URL } from '../../../constants/digital-cbm';
+import { MY_DASHBOARD_PAGE_PATH } from '../../../constants/routes';
+import { getMyDashboardModules } from '../../../services/services.service';
+import { isIdentityGuardBypassEnabled } from '../../../config/env';
 import {
   hasStoredIdentityBinding,
+  isEmployeeIdentity,
+  isIdentityAuthError,
   openIdentityBindingInProfile,
 } from '../../../utils/identity-access';
 import {
@@ -13,6 +19,21 @@ import {
   type ServiceFeatureKey,
 } from '../../../constants/service-feature-copy';
 
+type AccessPanel = 'checking' | 'bind' | 'denied' | 'empty' | 'enter';
+
+const ENTER_COPY: Record<ServiceFeatureKey, { hintZh: string; hintEn: string; button: string }> = {
+  'digital-cbm': {
+    hintZh: '可以进入 Digital CBM 监测看板。',
+    hintEn: 'You can open the Digital CBM dashboard.',
+    button: '进入 Digital CBM',
+  },
+  'fast-phm': {
+    hintZh: '可以进入 My Dashboard 并使用 Fast PHM 模块。',
+    hintEn: 'You can open My Dashboard and use the Fast PHM module.',
+    button: '进入 My Dashboard',
+  },
+};
+
 Page({
   data: {
     navTitle: '',
@@ -21,10 +42,15 @@ Page({
     descEn: '',
     authHintZh: '',
     authHintEn: '',
+    enterHintZh: '',
+    enterHintEn: '',
+    enterButtonText: '',
     tone: 'blue' as 'blue' | 'gold',
-    isBound: false,
+    accessPanel: 'checking' as AccessPanel,
     feature: '' as ServiceFeatureKey | '',
   },
+
+  _accessSeq: 0,
 
   onLoad(query: Record<string, string | undefined>) {
     const feature = parseServiceFeatureKey(query.feature);
@@ -42,6 +68,9 @@ Page({
       descEn: copy.descEn,
       authHintZh: copy.authHintZh,
       authHintEn: copy.authHintEn,
+      enterHintZh: ENTER_COPY[feature].hintZh,
+      enterHintEn: ENTER_COPY[feature].hintEn,
+      enterButtonText: ENTER_COPY[feature].button,
       tone: copy.tone,
     });
     bindIdentitySessionRefresh(this, () => this.syncAccess());
@@ -57,19 +86,62 @@ Page({
   },
 
   syncAccess() {
-    this.setData({ isBound: hasStoredIdentityBinding() });
+    const seq = this._accessSeq + 1;
+    this._accessSeq = seq;
+    if (!hasStoredIdentityBinding()) {
+      this.setData({ accessPanel: 'bind' });
+      return;
+    }
+    if (!isIdentityGuardBypassEnabled() && !isEmployeeIdentity()) {
+      this.setData({ accessPanel: 'denied' });
+      return;
+    }
+    this.setData({ accessPanel: 'checking' });
+    void this.resolveFeatureContent(seq);
+  },
+
+  async resolveFeatureContent(seq: number) {
+    try {
+      const available = await this.featureHasContent();
+      if (this._accessSeq !== seq) {
+        return;
+      }
+      this.setData({ accessPanel: available ? 'enter' : 'empty' });
+    } catch (error) {
+      if (this._accessSeq !== seq) {
+        return;
+      }
+      this.setData({
+        accessPanel: isIdentityAuthError(error) ? 'denied' : 'empty',
+      });
+    }
+  },
+
+  async featureHasContent(): Promise<boolean> {
+    if (this.data.feature === 'digital-cbm') {
+      return Boolean(DIGITAL_CBM_URL);
+    }
+    if (this.data.feature === 'fast-phm') {
+      const modules = await getMyDashboardModules();
+      return modules.length > 0;
+    }
+    return false;
   },
 
   onGoIdentityBinding() {
     openIdentityBindingInProfile();
   },
 
-  onViewDescription() {
-    wx.showModal({
-      title: this.data.navTitle || '功能说明',
-      content: this.data.descZh,
-      showCancel: false,
-      confirmText: '知道了',
-    });
+  onEnterFeature() {
+    if (this.data.accessPanel !== 'enter') {
+      return;
+    }
+    if (this.data.feature === 'digital-cbm') {
+      wx.navigateTo({ url: '/subpackages/services/digital-cbm/index' });
+      return;
+    }
+    if (this.data.feature === 'fast-phm') {
+      wx.navigateTo({ url: MY_DASHBOARD_PAGE_PATH });
+    }
   },
 });

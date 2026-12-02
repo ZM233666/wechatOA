@@ -15,7 +15,11 @@
         <text class="intro__desc intro__desc--en">{{descEn}}</text>
       </view>
 
-      <view wx:if="{{!isBound}}" class="intro__auth">
+      <view wx:if="{{accessPanel === 'checking'}}" class="intro__auth">
+        <text class="intro__auth-hint">正在确认访问权限</text>
+      </view>
+
+      <view wx:elif="{{accessPanel === 'bind'}}" class="intro__auth">
         <text class="intro__auth-title">认证后解锁完整功能</text>
         <text class="intro__auth-hint">{{authHintZh}}</text>
         <text class="intro__auth-hint intro__auth-hint--en">{{authHintEn}}</text>
@@ -24,12 +28,24 @@
         </view>
       </view>
 
-      <view wx:else class="intro__bound">
-        <text class="intro__bound-title">您已完成身份绑定</text>
-        <text class="intro__bound-desc">可在本页查阅该能力的功能介绍，了解它解决的问题与适用场景。</text>
-        <text class="intro__bound-desc-en">Your enterprise identity is linked. This page introduces the capability, the problems it addresses, and where it applies.</text>
-        <view class="intro__btn intro__btn--ghost tap-feedback" bindtap="onViewDescription">
-          <text class="intro__btn-text intro__btn-text--ghost">查看功能说明</text>
+      <view wx:elif="{{accessPanel === 'denied'}}" class="intro__auth">
+        <text class="intro__auth-title">无访问权限</text>
+        <text class="intro__auth-hint">您已完成企业身份绑定，但没有使用此功能的权限。</text>
+        <text class="intro__auth-hint intro__auth-hint--en">Your enterprise identity is linked, but this feature is not available to your role.</text>
+      </view>
+
+      <view wx:elif="{{accessPanel === 'empty'}}" class="intro__auth">
+        <text class="intro__auth-title">暂无内容</text>
+        <text class="intro__auth-hint">功能介绍仍然保留。当前没有可打开的内容。</text>
+        <text class="intro__auth-hint intro__auth-hint--en">The introduction stays on this page. There is nothing to open yet.</text>
+      </view>
+
+      <view wx:elif="{{accessPanel === 'enter'}}" class="intro__auth">
+        <text class="intro__auth-title">已完成身份绑定</text>
+        <text class="intro__auth-hint">{{enterHintZh}}</text>
+        <text class="intro__auth-hint intro__auth-hint--en">{{enterHintEn}}</text>
+        <view class="intro__btn intro__btn--primary tap-feedback" bindtap="onEnterFeature">
+          <text class="intro__btn-text">{{enterButtonText}}</text>
         </view>
       </view>
     </view>

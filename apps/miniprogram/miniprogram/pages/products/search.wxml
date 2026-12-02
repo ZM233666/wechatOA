@@ -17,6 +17,7 @@
     </view>
 
     <text class="product-list__heading">搜索结果</text>
+    <text class="product-list__heading-sub">Search Results</text>
 
     <empty-state wx:if="{{pageStatus === 'loading'}}" title="正在搜索产品"></empty-state>
     <view wx:elif="{{pageStatus === 'empty'}}" bindtap="onRetry">

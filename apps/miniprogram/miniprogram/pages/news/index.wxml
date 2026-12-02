@@ -15,15 +15,6 @@
       />
       <view class="news-search__btn tap-feedback" bindtap="onSearch">查询</view>
     </view>
-    <scroll-view class="news-cats" scroll-x="{{true}}" show-scrollbar="{{false}}">
-      <view
-        class="news-cat tap-feedback {{activeCategory === item.id ? 'news-cat--active' : ''}}"
-        wx:for="{{categories}}"
-        wx:key="id"
-        data-id="{{item.id}}"
-        bindtap="onCategoryTap"
-      >{{item.name}}</view>
-    </scroll-view>
   </view>
 
   <view class="news-list">

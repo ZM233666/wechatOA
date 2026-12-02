@@ -6,7 +6,6 @@ import {
   TAB_CACHE_STALE_MS,
 } from '../constants/tab-cache';
 import type { ImageResource } from '../types/content';
-import { MY_DASHBOARD_MODULES } from '../mock/services';
 import { enrichOnlineStatusFromExternalUrl } from '../utils/external-url';
 import { toAssetUrl } from '../utils/format';
 import { getIdentitySessionRevision } from './identity-session.service';
@@ -216,8 +215,7 @@ export async function getMyDashboardModules(): Promise<MyDashboardModule[]> {
       externalUrl?: string;
     }>;
   }>(API_ENDPOINTS.serviceMyDashboardModules, await getLoginCodeQueryParams());
-  const source = data.items.length ? data.items : MY_DASHBOARD_MODULES;
-  const mapped = source.map((item) => mapMyDashboardModule(item));
+  const mapped = data.items.map((item) => mapMyDashboardModule(item));
   return enrichOnlineStatusFromExternalUrl(mapped);
 }
 

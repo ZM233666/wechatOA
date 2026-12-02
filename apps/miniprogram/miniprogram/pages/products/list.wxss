@@ -13,9 +13,16 @@ page {
 
 .product-list__heading {
   display: block;
-  font-size: 36rpx;
+  font-size: 40rpx;
   font-weight: 700;
   color: #003b70;
+  margin-bottom: 8rpx;
+}
+
+.product-list__heading-sub {
+  display: block;
+  font-size: 24rpx;
+  color: #6b7280;
   margin-bottom: 24rpx;
 }
 

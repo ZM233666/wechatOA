@@ -10,6 +10,7 @@ function p(resourcePath: string): string {
  */
 export const API_ENDPOINTS = {
   authWxLogin: '/api/auth/wx-login/',
+  authGuest: '/api/auth/guest/',
   authRefresh: '/api/auth/refresh/',
   authEmailCode: '/api/auth/email-code/',
   authBind: '/api/auth/bind/',

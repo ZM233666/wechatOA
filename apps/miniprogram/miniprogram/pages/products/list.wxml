@@ -2,7 +2,8 @@
   <nav-brand title="All Products" show-back="{{true}}"></nav-brand>
 
   <view class="product-list">
-    <text class="product-list__heading">{{headingCn}} / {{headingEn}}</text>
+    <text class="product-list__heading">{{headingCn}}</text>
+    <text class="product-list__heading-sub">{{headingEn}}</text>
 
     <content-skeleton wx:if="{{pageStatus === 'loading'}}" variant="list"></content-skeleton>
     <view wx:elif="{{pageStatus === 'empty'}}" bindtap="onRetry">

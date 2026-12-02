@@ -2,7 +2,8 @@
   <nav-brand title="Guidance Docs" show-back="{{true}}"></nav-brand>
 
   <view class="guidance">
-    <text class="guidance__heading">指导文件 (Guidance Documents)</text>
+    <text class="guidance__heading">指导文件</text>
+    <text class="guidance__heading-sub">Guidance Documents</text>
 
     <empty-state wx:if="{{pageStatus === 'loading'}}" title="正在加载"></empty-state>
     <empty-state wx:elif="{{pageStatus === 'empty'}}" title="{{emptyTitle}}" description="{{emptyDesc}}"></empty-state>

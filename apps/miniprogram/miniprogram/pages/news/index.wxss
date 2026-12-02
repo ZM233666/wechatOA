@@ -47,27 +47,6 @@ page {
   font-size: 24rpx;
 }
 
-.news-cats {
-  white-space: nowrap;
-  margin-top: 20rpx;
-  padding-bottom: 8rpx;
-}
-
-.news-cat {
-  display: inline-block;
-  margin-right: 16rpx;
-  padding: 10rpx 24rpx;
-  border-radius: 999rpx;
-  font-size: 24rpx;
-  color: #4b5563;
-  background: #ffffff;
-}
-
-.news-cat--active {
-  color: #ffffff;
-  background: #00467f;
-}
-
 .news-card {
   background: #ffffff;
   border-radius: 24rpx;

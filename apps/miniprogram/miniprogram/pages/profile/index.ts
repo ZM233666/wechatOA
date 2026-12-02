@@ -10,19 +10,18 @@ import {
 } from '../../services/identity-session.service';
 import {
   getProfile,
-  type ProfileField,
   type ProfileUser,
 } from '../../services/profile.service';
 import { RequestError } from '../../types/api';
 import { fallbackImageUrl, formatDisplayDate } from '../../utils/format';
 import { PROFILE_OPEN_IDENTITY_BINDING_KEY } from '../../utils/identity-access';
-import { friendlyUnavailablePageData, logPageLoadIssue } from '../../utils/friendly-page-error';
+import { friendlyUnavailablePageData } from '../../utils/friendly-page-error';
 
 function isCompanyEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
-type SettingView = 'main' | 'basic-info' | 'identity-binding';
+type SettingView = 'main' | 'identity-binding';
 
 Page({
   data: {
@@ -36,13 +35,10 @@ Page({
       role: '',
       avatar: '',
     } as ProfileUser,
-    fields: [] as ProfileField[],
     pageStatus: 'loading' as 'loading' | 'success' | 'empty' | 'error',
-    basicInfoStatus: 'idle' as 'idle' | 'loading' | 'success' | 'empty' | 'error',
     emptyTitle: '',
     emptyDesc: '',
     errorText: '',
-    basicInfoErrorText: '',
     bindSheetVisible: false,
     bindCompanyEmail: '',
     bindVerificationCode: '',
@@ -64,10 +60,6 @@ Page({
     const { settingView } = this.data;
     if (settingView === 'main') {
       void this.syncIdentityAndProfile();
-      return;
-    }
-    if (settingView === 'basic-info') {
-      void this.loadBasicInfo();
       return;
     }
     if (settingView === 'identity-binding') {
@@ -170,27 +162,11 @@ Page({
     }
   },
 
-  async loadBasicInfo() {
-    this.setData({ basicInfoStatus: 'loading', basicInfoErrorText: '' });
-    try {
-      const result = await getProfile();
-      this.setData({
-        fields: result.fields,
-        basicInfoStatus: 'success',
-      });
-    } catch (error) {
-      logPageLoadIssue('profile-basic-info', error);
-      const { emptyTitle, emptyDesc, errorText } = friendlyUnavailablePageData();
-      this.setData({ basicInfoStatus: 'empty', emptyTitle, emptyDesc, errorText });
-    }
-  },
-
   onSettingBack() {
     const stored = getStoredIdentityBinding();
     this.setData({
       settingView: 'main',
       navTitle: 'Setting',
-      basicInfoStatus: 'idle',
       bindSheetVisible: false,
       bindCompanyEmail: '',
       bindEmailError: '',
@@ -208,14 +184,6 @@ Page({
         : {}),
     });
     void this.loadProfile();
-  },
-
-  onBasicInfoTap() {
-    this.setData({
-      settingView: 'basic-info',
-      navTitle: '基本信息',
-    });
-    void this.loadBasicInfo();
   },
 
   onIdentityBindingTap() {

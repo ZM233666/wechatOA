@@ -10,15 +10,71 @@ import { OPEN_POSITIONS_DISPLAY_TITLE } from '../constants/kb-life';
 import { getStoredCampusLocation } from '../utils/campus-location';
 import { toAssetUrl } from '../utils/format';
 import { API_ENDPOINTS } from './endpoints';
+import { isIdentityAuthError } from '../utils/identity-access';
+import { getAccessToken } from './auth-session';
 import { getLoginCodeQueryParams } from './identity-binding.service';
 import { readPersistedSnapshot, withPersistedStaleWhileRevalidate } from './persisted-swr';
-import { get, withRequestCache } from './request';
+import { get, post, withRequestCache } from './request';
 import { RequestError } from '../types/api';
 
 async function withIdentityQuery<T extends Record<string, unknown>>(
   params: T,
 ): Promise<T & { loginCode?: string }> {
   return { ...params, ...(await getLoginCodeQueryParams()) };
+}
+
+let guestProbe: { token: string; expiresAt: number } | null = null;
+let guestProbeTask: Promise<string> | null = null;
+
+/** 未绑定用户没有 Mini JWT。园区内容接口拒绝匿名请求，改用独立访客凭证判断有没有内容，不写入登录态。 */
+async function getGuestProbeToken(): Promise<string> {
+  const now = Date.now();
+  if (guestProbe && guestProbe.expiresAt > now + 5_000) {
+    return guestProbe.token;
+  }
+  if (!guestProbeTask) {
+    guestProbeTask = post<{ access?: string; expiresIn?: number }>(
+      API_ENDPOINTS.authGuest,
+      {},
+      undefined,
+      { auth: false },
+    ).then(
+      (session) => {
+        guestProbeTask = null;
+        const token = String(session.access || '').trim();
+        if (!token) {
+          throw new RequestError('访客会话无效');
+        }
+        const ttl = Math.max(30, Number(session.expiresIn) || 300) * 1000;
+        guestProbe = { token, expiresAt: Date.now() + ttl };
+        return token;
+      },
+      (error: unknown) => {
+        guestProbeTask = null;
+        throw error;
+      },
+    );
+  }
+  return guestProbeTask;
+}
+
+async function campusGet<T>(
+  endpoint: string,
+  params: Record<string, string | number | undefined>,
+): Promise<T> {
+  const query = await withIdentityQuery(params);
+  const stored = getAccessToken();
+  if (!stored) {
+    return get<T>(endpoint, query, { Authorization: `Bearer ${await getGuestProbeToken()}` });
+  }
+  try {
+    return await get<T>(endpoint, query);
+  } catch (error) {
+    if (!isIdentityAuthError(error)) {
+      throw error;
+    }
+    return get<T>(endpoint, query, { Authorization: `Bearer ${await getGuestProbeToken()}` });
+  }
 }
 import type { InsightReportView } from './services.service';
 
@@ -274,9 +330,9 @@ export async function getCanteen(
   coverImage: string;
   location: string;
 }> {
-  const data = await get<CanteenDto & { location?: string }>(
+  const data = await campusGet<CanteenDto & { location?: string }>(
     API_ENDPOINTS.kbLifeCanteen,
-    await withIdentityQuery({ location }),
+    { location },
   );
   return {
     intro: data.intro,
@@ -303,9 +359,9 @@ export async function getShuttle(
   location: string;
   map?: ShuttleMapPayload;
 }> {
-  const data = await get<ShuttleDto & { location?: string }>(
+  const data = await campusGet<ShuttleDto & { location?: string }>(
     API_ENDPOINTS.kbLifeShuttle,
-    await withIdentityQuery({ location }),
+    { location },
   );
   const resolvedLocation = data.location || location;
   const map = data.map
@@ -425,7 +481,7 @@ export async function getCampusMap(
   pages: InsightReportView['pages'];
 }> {
   return withRequestCache(`campus-map:${location}`, 5 * 60_000, async () => {
-    const data = await get<{
+    const data = await campusGet<{
       title: string;
       image: ImageResource;
       location?: string;
@@ -436,7 +492,7 @@ export async function getCampusMap(
         title: string;
         coverImage?: ImageResource;
       }>;
-    }>(API_ENDPOINTS.kbLifeCampusMap, await withIdentityQuery({ location }));
+    }>(API_ENDPOINTS.kbLifeCampusMap, { location });
     return {
       title: data.title,
       image: toAssetUrl(data.image),
@@ -477,7 +533,7 @@ export async function getHolidayCalendar(
   location: string;
   marks: Record<string, { name: string; type: 'holiday' | 'workday' }>;
 }> {
-  return get(API_ENDPOINTS.kbLifeHolidayCalendar, await withIdentityQuery({ location }));
+  return campusGet(API_ENDPOINTS.kbLifeHolidayCalendar, { location });
 }
 
 export interface EmployeeHandbookView {

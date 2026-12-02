@@ -23,13 +23,6 @@
       </view>
 
       <view class="setting-menu">
-        <view class="setting-menu__item tap-feedback" bindtap="onBasicInfoTap">
-          <view class="setting-menu__text">
-            <text class="setting-menu__title">基本信息</text>
-            <text class="setting-menu__subtitle">Basic Information</text>
-          </view>
-          <text class="setting-menu__arrow">›</text>
-        </view>
         <view class="setting-menu__item tap-feedback" bindtap="onIdentityBindingTap">
           <view class="setting-menu__text">
             <text class="setting-menu__title">身份绑定</text>
@@ -39,27 +32,6 @@
         </view>
       </view>
     </block>
-  </view>
-
-  <view wx:elif="{{settingView === 'basic-info'}}" class="basic-info">
-    <empty-state wx:if="{{basicInfoStatus === 'loading'}}" title="正在加载基本信息"></empty-state>
-    <empty-state wx:elif="{{basicInfoStatus === 'empty'}}" title="{{emptyTitle || '暂无内容'}}" description="{{emptyDesc}}"></empty-state>
-
-    <view wx:elif="{{basicInfoStatus === 'success'}}" class="basic-info__card">
-      <view class="basic-info__head">
-        <text class="basic-info__title">基本信息</text>
-        <text class="basic-info__subtitle">Basic Information</text>
-      </view>
-
-      <view class="basic-info__row" wx:for="{{fields}}" wx:key="id">
-        <image class="basic-info__icon" src="{{item.icon}}" mode="aspectFit"></image>
-        <view class="basic-info__label">
-          <text class="basic-info__label-cn">{{item.labelCn}}</text>
-          <text class="basic-info__label-en">{{item.labelEn}}</text>
-        </view>
-        <text class="basic-info__value">{{item.value}}</text>
-      </view>
-    </view>
   </view>
 
   <view wx:elif="{{settingView === 'identity-binding'}}" class="identity-binding">

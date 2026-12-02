@@ -21,7 +21,8 @@
       <text class="fin-hub__hero-intro fin-hub__hero-intro--en">{{introEn}}</text>
     </view>
 
-    <text class="fin-hub__heading">请选择文档 (Select a document)</text>
+    <text class="fin-hub__heading">请选择文档</text>
+    <text class="fin-hub__heading-sub">Select a document</text>
 
     <view
       wx:for="{{sections}}"

@@ -2,7 +2,8 @@
   <nav-brand title="My Dashboard" show-back="{{true}}"></nav-brand>
 
   <view class="dashboard">
-    <text class="dashboard__heading">系统模块 (System Modules)</text>
+    <text class="dashboard__heading">系统模块</text>
+    <text class="dashboard__heading-sub">System Modules</text>
     <text class="dashboard__hint">多系统状态监测与运营看板</text>
 
     <empty-state wx:if="{{pageStatus === 'loading'}}" title="正在加载模块"></empty-state>

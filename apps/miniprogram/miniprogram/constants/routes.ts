@@ -69,9 +69,12 @@ export const TAB_BAR_ITEMS: TabBarItem[] = [
   },
 ];
 
-/** 按当前页面 route 推断应高亮的 Tab（二级页底部导航） */
-export function inferTabRouteKey(route: string): TabRouteKey {
+/** 按页面 route 推断 Tab。无权限页等不属于任何 Tab 时返回空字符串。 */
+export function inferTabRouteKey(route: string): TabRouteKey | '' {
   const normalized = route.replace(/^\//, '');
+  if (normalized.startsWith('pages/index/')) {
+    return 'home';
+  }
   if (
     normalized.startsWith('pages/kb-life/') ||
     normalized.startsWith('subpackages/kb-life/')
@@ -86,6 +89,18 @@ export function inferTabRouteKey(route: string): TabRouteKey {
   }
   if (normalized.startsWith('pages/profile/')) {
     return 'profile';
+  }
+  return '';
+}
+
+/** 从页面栈向上找来源 Tab。无权限页本身不对应 Tab，继续看上一页。 */
+export function resolveTabKeyFromStack(): TabRouteKey {
+  const pages = getCurrentPages();
+  for (let index = pages.length - 1; index >= 0; index -= 1) {
+    const key = inferTabRouteKey(pages[index]?.route || '');
+    if (key) {
+      return key;
+    }
   }
   return 'home';
 }
