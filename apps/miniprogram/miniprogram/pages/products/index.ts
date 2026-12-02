@@ -12,7 +12,7 @@ const PAGE_PATH = '/pages/products/index';
 
 Page({
   data: {
-    url: PRODUCT_PORTFOLIO_URL,
+    url: '',
   },
 
   currentUrl: PRODUCT_PORTFOLIO_URL,
@@ -23,9 +23,7 @@ Page({
     const url = webViewUrlOnHost(requested, PRODUCT_HOST, PRODUCT_PORTFOLIO_URL);
     this.currentUrl = url;
     this.replacedLanguage = Boolean(requested);
-    if (url !== this.data.url) {
-      this.setData({ url });
-    }
+    this.setData({ url });
   },
 
   onWebViewLoad(event: WechatMiniprogram.WebviewLoad) {
