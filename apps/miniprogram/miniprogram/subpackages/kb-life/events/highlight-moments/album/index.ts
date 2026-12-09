@@ -13,6 +13,19 @@ function stripPresignedVersion(url: string): string {
   return url.replace(/&v=[^&#]*/gi, '');
 }
 
+function uniqueImageUrls(urls: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  urls.forEach((url) => {
+    if (!url || seen.has(url)) {
+      return;
+    }
+    seen.add(url);
+    result.push(url);
+  });
+  return result;
+}
+
 function cleanAlbum(album: HighlightMomentAlbumDetailView): HighlightMomentAlbumDetailView {
   return {
     ...album,
@@ -94,23 +107,12 @@ Page({
       return;
     }
     const images = this.data.album.images;
+    const urls = uniqueImageUrls(images.map((item) => item.url));
     const current = images.find((item) => item.url === url);
-    if (!current) {
-      return;
-    }
-    if (current.allowDownload) {
-      const downloadableUrls = images.filter((item) => item.allowDownload).map((item) => item.url);
-      wx.previewImage({
-        current: url,
-        urls: downloadableUrls.length ? downloadableUrls : [url],
-        showmenu: true,
-      });
-      return;
-    }
     wx.previewImage({
-      current: url,
-      urls: [url],
-      showmenu: false,
+      current: urls.includes(url) ? url : urls[0] || url,
+      urls: urls.length ? urls : [url],
+      showmenu: Boolean(current?.allowDownload),
     });
   },
 });

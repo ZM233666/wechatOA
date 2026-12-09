@@ -1,4 +1,5 @@
 .insight-reader {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -47,6 +48,18 @@
 
 .insight-reader__chrome--top {
   top: 12px;
+}
+
+.insight-reader__leading {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 16rpx;
+  pointer-events: none;
+}
+
+.insight-reader__leading .insight-reader__btn {
+  margin-left: 0;
 }
 
 .insight-reader__actions {
@@ -110,6 +123,60 @@
 
 .insight-reader__share::after {
   border: none;
+}
+
+.insight-share {
+  position: absolute;
+  z-index: 80;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+}
+
+.insight-share__mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.insight-share__panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #ffffff;
+  border-top: 1rpx solid #e5e7eb;
+}
+
+.insight-share__item {
+  display: block;
+  width: 100% !important;
+  height: 112rpx;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: #ffffff;
+  color: #111111;
+  font-size: 32rpx;
+  line-height: 112rpx;
+  text-align: center;
+}
+
+.insight-share__item + .insight-share__item {
+  border-top: 1rpx solid #eeeeee;
+}
+
+.insight-share__item::after {
+  border: none;
+}
+
+.insight-share__item--hover {
+  background: #f3f4f6;
 }
 
 .insight-reader__btn-text,

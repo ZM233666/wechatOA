@@ -4,7 +4,7 @@
  * 恢复时分别覆盖 index.ts 与 index.wxml。样式仍在 index.wxss。
  */
 import { rejectNonEmployeeAccess } from '../../../utils/identity-access';
-import { isLanguageOnlyNavigation, webViewUrlOnHost } from '../../../utils/webview-language';
+import { isLanguageOnlyNavigation, webViewUrlOnHost } from './webview-language';
 
 const CARE_HOST = 'kb-china-vdfhyrjb.sealosgzg.site';
 const LOCAL_ACTIVITIES_URL =

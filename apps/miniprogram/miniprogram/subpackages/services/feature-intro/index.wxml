@@ -15,11 +15,11 @@
         <text class="intro__desc intro__desc--en">{{descEn}}</text>
       </view>
 
-      <view wx:if="{{accessPanel === 'checking'}}" class="intro__auth">
+      <view wx:if="{{showAccessCard && accessPanel === 'checking'}}" class="intro__auth">
         <text class="intro__auth-hint">正在确认访问权限</text>
       </view>
 
-      <view wx:elif="{{accessPanel === 'bind'}}" class="intro__auth">
+      <view wx:elif="{{showAccessCard && accessPanel === 'bind'}}" class="intro__auth">
         <text class="intro__auth-title">认证后解锁完整功能</text>
         <text class="intro__auth-hint">{{authHintZh}}</text>
         <text class="intro__auth-hint intro__auth-hint--en">{{authHintEn}}</text>
@@ -28,19 +28,19 @@
         </view>
       </view>
 
-      <view wx:elif="{{accessPanel === 'denied'}}" class="intro__auth">
+      <view wx:elif="{{showAccessCard && accessPanel === 'denied'}}" class="intro__auth">
         <text class="intro__auth-title">无访问权限</text>
         <text class="intro__auth-hint">您已完成企业身份绑定，但没有使用此功能的权限。</text>
         <text class="intro__auth-hint intro__auth-hint--en">Your enterprise identity is linked, but this feature is not available to your role.</text>
       </view>
 
-      <view wx:elif="{{accessPanel === 'empty'}}" class="intro__auth">
+      <view wx:elif="{{showAccessCard && accessPanel === 'empty'}}" class="intro__auth">
         <text class="intro__auth-title">暂无内容</text>
         <text class="intro__auth-hint">功能介绍仍然保留。当前没有可打开的内容。</text>
         <text class="intro__auth-hint intro__auth-hint--en">The introduction stays on this page. There is nothing to open yet.</text>
       </view>
 
-      <view wx:elif="{{accessPanel === 'enter'}}" class="intro__auth">
+      <view wx:elif="{{showAccessCard && accessPanel === 'enter'}}" class="intro__auth">
         <text class="intro__auth-title">已完成身份绑定</text>
         <text class="intro__auth-hint">{{enterHintZh}}</text>
         <text class="intro__auth-hint intro__auth-hint--en">{{enterHintEn}}</text>

@@ -3,16 +3,13 @@ import { isIdentityGuardBypassEnabled } from '../../../config/env';
 import { getMyDashboardModules, type MyDashboardModule } from '../../../services/services.service';
 import { isEmployeeIdentity } from '../../../utils/identity-access';
 
-const MODULE_DESCRIPTIONS: Record<string, string> = {
-  'ftq-system':
-    'FTQ System 面向一次合格质量，汇总质量结果，帮助团队了解产品与过程的一次通过情况，并识别需要改进的环节。',
-};
-
 Page({
   data: {
     modules: [] as MyDashboardModule[],
     pageStatus: 'loading' as 'loading' | 'success' | 'empty' | 'error',
     errorText: '',
+    emptyTitle: '',
+    emptyDesc: '',
   },
 
   onLoad() {
@@ -28,7 +25,12 @@ Page({
     try {
       const modules = await getMyDashboardModules();
       if (!modules.length) {
-        wx.redirectTo({ url: buildServiceFeatureIntroUrl('fast-phm') });
+        this.setData({
+          modules: [],
+          pageStatus: 'empty',
+          emptyTitle: '暂无系统模块',
+          emptyDesc: '当前没有可选择的 Dashboard。',
+        });
         return;
       }
       this.setData({
@@ -36,22 +38,25 @@ Page({
         pageStatus: 'success',
       });
     } catch {
-      wx.redirectTo({ url: buildServiceFeatureIntroUrl('fast-phm') });
+      this.setData({
+        modules: [],
+        pageStatus: 'error',
+        emptyTitle: '模块暂时无法加载',
+        emptyDesc: '请稍后重试。',
+      });
     }
   },
 
   onModuleTap(event: WechatMiniprogram.TouchEvent) {
     const { id, title } = event.currentTarget.dataset as { id?: string; title?: string };
-    if (id === 'fast-phm') {
-      wx.navigateTo({ url: buildServiceFeatureIntroUrl('fast-phm') });
+    if (id === 'fast-phm' || id === 'ftq-system') {
+      wx.navigateTo({ url: buildServiceFeatureIntroUrl(id, { introOnly: true }) });
       return;
     }
     const name = title?.trim() || '该系统模块';
     wx.showModal({
       title: name,
-      content:
-        (id && MODULE_DESCRIPTIONS[id]) ||
-        `${name}用于了解该系统的用途与关注重点。本页提供模块说明。`,
+      content: `${name}用于了解该系统的用途与关注重点。本页提供模块说明。`,
       showCancel: false,
       confirmText: '知道了',
     });

@@ -15,8 +15,22 @@
         class="insight-reader__chrome insight-reader__chrome--top"
         style="top: {{chromeTop}}px;"
       >
-        <view class="insight-reader__btn tap-feedback" bindtap="onClose">
-          <text class="insight-reader__btn-text">✕</text>
+        <view class="insight-reader__leading">
+          <view class="insight-reader__btn tap-feedback" bindtap="onClose">
+            <text class="insight-reader__btn-text">✕</text>
+          </view>
+          <button
+            wx:if="{{showInsightShare}}"
+            class="insight-reader__btn insight-reader__share tap-feedback"
+            hover-class="none"
+            catchtap="onShareTap"
+          >
+            <image
+              class="insight-reader__btn-img"
+              src="/pages/products/assets/images/content/icon-share.png"
+              mode="aspectFit"
+            ></image>
+          </button>
         </view>
       </view>
 
@@ -118,4 +132,22 @@
       </scroll-view>
     </view>
   </block>
+
+  <view wx:if="{{shareSheetVisible}}" class="insight-share" catchtouchmove="preventMove">
+    <view class="insight-share__mask" catchtap="onShareSheetClose"></view>
+    <view class="insight-share__panel">
+      <button
+        wx:if="{{shareIsPdf}}"
+        class="insight-share__item"
+        hover-class="insight-share__item--hover"
+        catchtap="onShareFile"
+      >分享 PDF 文件</button>
+      <button
+        class="insight-share__item"
+        hover-class="insight-share__item--hover"
+        open-type="share"
+        bindtap="onShareSheetClose"
+      >发送链接</button>
+    </view>
+  </view>
 </view>

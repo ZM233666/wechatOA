@@ -1,51 +1,13 @@
-import { getOpenPositions, type OpenPositionSummaryView } from '../../../services/kb-life.service';
-import { friendlyUnavailablePageData, logPageLoadIssue, standbyContentFields } from '../../../utils/friendly-page-error';
+/**
+ * 临时版岗位机会：用 web-view 打开招聘列表。
+ * 原小程序内页面保存在同目录 index.backup.ts.txt / index.backup.wxml.txt，
+ * 恢复时分别覆盖 index.ts 与 index.wxml。样式仍在 index.wxss。
+ */
+const OPEN_POSITIONS_URL =
+  'https://knorr-bremse.tupu360.com/position/list?spm=5176.28103460.0.0.359d2988rJ5aqJ&enter=menu&type=TOTALRUITMENT&lang=zh_CN';
 
 Page({
   data: {
-    positions: [] as OpenPositionSummaryView[],
-    pageStatus: 'loading' as 'loading' | 'success' | 'empty' | 'error',
-    errorText: '',
-  },
-
-  navLocked: false,
-
-  onLoad() {
-    void this.loadPositions();
-  },
-
-  onShow() {
-    this.navLocked = true;
-    setTimeout(() => {
-      this.navLocked = false;
-    }, 400);
-  },
-
-  async loadPositions() {
-    this.setData({ pageStatus: 'loading', errorText: '' });
-    try {
-      const positions = await getOpenPositions();
-      this.setData({
-        positions,
-        pageStatus: positions.length ? 'success' : 'empty',
-        ...(positions.length ? { emptyTitle: '', emptyDesc: '' } : standbyContentFields()),
-      });
-    } catch (error) {
-      logPageLoadIssue('open-positions', error);
-      this.setData(friendlyUnavailablePageData());
-    }
-  },
-
-  onJobTap(event: WechatMiniprogram.TouchEvent) {
-    if (this.navLocked) {
-      return;
-    }
-    const { jobId } = event.currentTarget.dataset as { jobId?: string };
-    if (!jobId) {
-      return;
-    }
-    wx.navigateTo({
-      url: `/subpackages/kb-life/open-positions/detail?id=${encodeURIComponent(jobId)}`,
-    });
+    url: OPEN_POSITIONS_URL,
   },
 });

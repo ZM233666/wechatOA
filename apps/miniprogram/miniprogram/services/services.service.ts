@@ -289,7 +289,7 @@ export async function getInsightReport(id: string): Promise<InsightReportView> {
       image: toAssetUrl(data.coverImage),
       gating: data.gating,
       tag: data.tag,
-      pdfUrl: data.pdfUrl,
+      pdfUrl: data.pdfUrl ? toAssetUrl(data.pdfUrl) : undefined,
       pages: pages.map((page) => ({
         id: page.id,
         type: page.type,

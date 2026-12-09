@@ -11,6 +11,8 @@ Page({
     readerVisible: false,
     readerReportId: '',
     shareTitle: 'KB Insights',
+    shareImage: '',
+    sharePath: '',
   },
 
   onLoad() {
@@ -20,9 +22,25 @@ Page({
     void this.loadInsights();
   },
 
+  onReaderShareChange(event: WechatMiniprogram.CustomEvent) {
+    const detail = event.detail as { title?: string; imageUrl?: string; path?: string };
+    this.setData({
+      shareTitle: detail.title || 'KB Insights',
+      shareImage: detail.imageUrl || '',
+      sharePath: detail.path || '',
+    });
+  },
+
   onShareAppMessage() {
+    if (this.data.readerVisible && this.data.sharePath) {
+      return {
+        title: this.data.shareTitle || 'KB Insights',
+        path: this.data.sharePath,
+        imageUrl: this.data.shareImage || undefined,
+      };
+    }
     return {
-      title: this.data.shareTitle || 'KB Insights',
+      title: 'KB Insights',
       path: '/subpackages/services/insights/index',
     };
   },
@@ -67,6 +85,9 @@ Page({
     this.setData({
       readerVisible: false,
       readerReportId: '',
+      sharePath: '',
+      shareTitle: 'KB Insights',
+      shareImage: '',
     });
   },
 });

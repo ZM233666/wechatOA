@@ -7,6 +7,7 @@
     report-id="{{readerReportId}}"
     has-nav-bar="{{false}}"
     bind:close="onReaderClose"
+    bind:sharechange="onReaderShareChange"
   ></insight-reader>
 
   <view wx:if="{{!readerVisible}}" class="insights">

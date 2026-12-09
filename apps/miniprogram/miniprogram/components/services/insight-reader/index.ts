@@ -57,6 +57,17 @@ function measureReaderHeight(options: {
   return Math.max(Math.floor(height), 320);
 }
 
+function shareFileName(title: string): string {
+  const base = title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'KB Insights';
+  const clipped = base.slice(0, 60);
+  return /\.pdf$/i.test(clipped) ? clipped : `${clipped}.pdf`;
+}
+
+function isPdfUrl(url: string): boolean {
+  const path = url.split('?')[0].split('#')[0];
+  return /\.pdf$/i.test(path);
+}
+
 const FLIP_ANIM_MS = 400;
 /** 遮罩换页时等一帧再露出顶层，避免底层先换成下一页被看见 */
 const FLIP_SWAP_FRAME_MS = 24;
@@ -113,6 +124,10 @@ Component({
     errorText: '',
     shareTitle: '',
     shareImage: '',
+    showInsightShare: false,
+    shareFilePath: '',
+    shareSheetVisible: false,
+    shareIsPdf: false,
     readerHeight: 0,
     /** 与 nav-brand 同高，内容从标题栏下沿开始 */
     headerInset: 64,
@@ -154,6 +169,7 @@ Component({
           flipDirection: '',
           bookSwapMask: false,
           bookEntered: false,
+          shareSheetVisible: false,
         });
         return;
       }
@@ -227,6 +243,9 @@ Component({
         flipping: false,
         flipDirection: '',
         bookEntered: false,
+        showInsightShare: false,
+        shareFilePath: '',
+        shareSheetVisible: false,
       });
       this.refreshLayout();
       try {
@@ -259,6 +278,10 @@ Component({
         }
 
         const canNext = pages.length > 1;
+        const pdfUrl = (report.pdfUrl || '').trim();
+        const shareIsPdf = isPdfUrl(pdfUrl);
+        const showInsightShare = this.properties.source === 'insights' && Boolean(pdfUrl);
+        const shareImage = report.image || pages[0]?.coverImage || pages[0]?.bodyImage || '';
         this.setData(
           {
             report,
@@ -268,7 +291,11 @@ Component({
             canNext,
             pageStatus: 'success',
             shareTitle: report.title,
-            shareImage: report.image,
+            shareImage,
+            showInsightShare,
+            shareFilePath: '',
+            shareSheetVisible: false,
+            shareIsPdf,
             isMapMode,
             isBookMode,
             hideDock: isMapMode && pages.length <= 1,
@@ -288,6 +315,16 @@ Component({
             self._loadingReportId = '';
             if (isBookMode) {
               setTimeout(() => this.setData({ bookEntered: true }), 20);
+            }
+            if (showInsightShare) {
+              this.triggerEvent('sharechange', {
+                title: report.title,
+                imageUrl: shareImage,
+                path: `/subpackages/services/insights/reader?id=${encodeURIComponent(report.id)}`,
+              });
+              if (shareIsPdf) {
+                this.prepareInsightPdf(pdfUrl);
+              }
             }
           },
         );
@@ -545,6 +582,80 @@ Component({
         });
       }
       await this.finalizeBookFlip(nextIndex, { direction });
+    },
+
+    prepareInsightPdf(url: string) {
+      const self = this as WechatMiniprogram.Component.TrivialInstance & { _sharePdfUrl?: string };
+      self._sharePdfUrl = url;
+      wx.downloadFile({
+        url,
+        success: (res) => {
+          if (self._sharePdfUrl !== url || res.statusCode !== 200 || !res.tempFilePath) {
+            return;
+          }
+          this.setData({ shareFilePath: res.tempFilePath });
+        },
+      });
+    },
+
+    sendInsightPdf(filePath: string) {
+      const title = this.data.report?.title || this.data.shareTitle || 'KB Insights';
+      wx.shareFileMessage({
+        filePath,
+        fileName: shareFileName(title),
+        fail(err) {
+          const message = err.errMsg || '';
+          if (/cancel/i.test(message)) {
+            return;
+          }
+          wx.showToast({ title: '无法分享文件', icon: 'none' });
+        },
+      });
+    },
+
+    preventMove() {},
+
+    onShareSheetClose() {
+      this.setData({ shareSheetVisible: false });
+    },
+
+    onShareTap() {
+      const pdfUrl = (this.data.report?.pdfUrl || '').trim();
+      if (!pdfUrl) {
+        wx.showToast({ title: '暂无可分享内容', icon: 'none' });
+        return;
+      }
+      this.setData({ shareSheetVisible: true, shareIsPdf: isPdfUrl(pdfUrl) });
+    },
+
+    onShareFile() {
+      const pdfUrl = (this.data.report?.pdfUrl || '').trim();
+      const filePath = this.data.shareFilePath;
+      this.setData({ shareSheetVisible: false });
+      if (!pdfUrl) {
+        return;
+      }
+      if (filePath) {
+        this.sendInsightPdf(filePath);
+        return;
+      }
+      wx.showLoading({ title: '准备文件', mask: true });
+      wx.downloadFile({
+        url: pdfUrl,
+        success: (download) => {
+          wx.hideLoading();
+          if (download.statusCode !== 200 || !download.tempFilePath) {
+            wx.showToast({ title: '文件下载失败', icon: 'none' });
+            return;
+          }
+          this.setData({ shareFilePath: download.tempFilePath });
+          this.sendInsightPdf(download.tempFilePath);
+        },
+        fail: () => {
+          wx.hideLoading();
+          wx.showToast({ title: '文件下载失败', icon: 'none' });
+        },
+      });
     },
 
     onClose() {

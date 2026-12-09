@@ -4,6 +4,7 @@
     report-id="{{reportId}}"
     has-nav-bar="{{false}}"
     bind:close="onReaderClose"
+    bind:sharechange="onReaderShareChange"
   ></insight-reader>
   <app-tab-bar></app-tab-bar>
 </view>

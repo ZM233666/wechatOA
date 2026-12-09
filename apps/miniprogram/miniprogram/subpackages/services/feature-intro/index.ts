@@ -32,6 +32,11 @@ const ENTER_COPY: Record<ServiceFeatureKey, { hintZh: string; hintEn: string; bu
     hintEn: 'You can open My Dashboard and use the Fast PHM module.',
     button: '进入 My Dashboard',
   },
+  'ftq-system': {
+    hintZh: '可以在 My Dashboard 中查看 FTQ System。',
+    hintEn: 'You can open FTQ System from My Dashboard.',
+    button: '返回 My Dashboard',
+  },
 };
 
 Page({
@@ -47,6 +52,7 @@ Page({
     enterButtonText: '',
     tone: 'blue' as 'blue' | 'gold',
     accessPanel: 'checking' as AccessPanel,
+    showAccessCard: true,
     feature: '' as ServiceFeatureKey | '',
   },
 
@@ -60,8 +66,10 @@ Page({
       return;
     }
     const copy = SERVICE_FEATURE_INTROS[feature];
+    const showAccessCard = query.introOnly !== '1' && feature !== 'ftq-system';
     this.setData({
       feature,
+      showAccessCard,
       navTitle: copy.navTitle,
       subtitle: copy.subtitle,
       descZh: copy.descZh,
@@ -73,6 +81,9 @@ Page({
       enterButtonText: ENTER_COPY[feature].button,
       tone: copy.tone,
     });
+    if (!showAccessCard) {
+      return;
+    }
     bindIdentitySessionRefresh(this, () => this.syncAccess());
     this.syncAccess();
   },
@@ -82,6 +93,9 @@ Page({
   },
 
   onShow() {
+    if (!this.data.showAccessCard) {
+      return;
+    }
     refreshIfIdentitySessionChanged(this, () => this.syncAccess());
   },
 

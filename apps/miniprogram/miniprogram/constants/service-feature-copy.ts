@@ -1,4 +1,4 @@
-export type ServiceFeatureKey = 'digital-cbm' | 'fast-phm';
+export type ServiceFeatureKey = 'digital-cbm' | 'fast-phm' | 'ftq-system';
 
 export interface ServiceFeatureIntroCopy {
   navTitle: string;
@@ -35,14 +35,30 @@ export const SERVICE_FEATURE_INTROS: Record<ServiceFeatureKey, ServiceFeatureInt
       'After enterprise identity binding, authorized users may open My Dashboard and use the Fast PHM module.',
     tone: 'gold',
   },
+  'ftq-system': {
+    navTitle: 'FTQ System',
+    subtitle: 'First Time Quality',
+    descZh:
+      'FTQ System 面向一次合格质量，汇总质量结果，帮助团队了解产品与过程的一次通过情况，并识别需要改进的环节。',
+    descEn:
+      'FTQ System focuses on first time quality. It brings quality results together so teams can see how products and processes pass the first time, and identify the steps that need improvement.',
+    authHintZh: '完成企业身份绑定后，获准用户可在 My Dashboard 中查看 FTQ System。',
+    authHintEn:
+      'After enterprise identity binding, authorized users may open FTQ System from My Dashboard.',
+    tone: 'blue',
+  },
 };
 
-export function buildServiceFeatureIntroUrl(feature: ServiceFeatureKey): string {
-  return `/subpackages/services/feature-intro/index?feature=${feature}`;
+export function buildServiceFeatureIntroUrl(
+  feature: ServiceFeatureKey,
+  options?: { introOnly?: boolean },
+): string {
+  const base = `/subpackages/services/feature-intro/index?feature=${feature}`;
+  return options?.introOnly ? `${base}&introOnly=1` : base;
 }
 
 export function parseServiceFeatureKey(raw: string | undefined): ServiceFeatureKey | null {
-  if (raw === 'digital-cbm' || raw === 'fast-phm') {
+  if (raw === 'digital-cbm' || raw === 'fast-phm' || raw === 'ftq-system') {
     return raw;
   }
   return null;

@@ -3,7 +3,7 @@
  * 原小程序内页面保存在同目录 index.backup.ts.txt / index.backup.wxml.txt，
  * 恢复时分别覆盖 index.ts 与 index.wxml。样式仍在 index.wxss。
  */
-import { isLanguageOnlyNavigation, webViewUrlOnHost } from '../../utils/webview-language';
+import { isLanguageOnlyNavigation, webViewUrlOnHost } from './webview-language';
 
 const PRODUCT_HOST = 'kb-rail-yrvnkhkr.sealosgzg.site';
 const PRODUCT_PORTFOLIO_URL =

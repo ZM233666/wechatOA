@@ -1,5 +1,7 @@
 import { syncCustomTabBar } from '../../utils/custom-tab-bar';
-import { COMING_SOON_TOAST } from '../../constants/routes';
+import { isIdentityGuardBypassEnabled } from '../../config/env';
+import { COMING_SOON_TOAST, MY_DASHBOARD_PAGE_PATH } from '../../constants/routes';
+import { isEmployeeIdentity } from '../../utils/identity-access';
 import {
   enrichHeroCardsOnlineStatus,
   getInsightReports,
@@ -36,6 +38,7 @@ Page({
     navTitle: 'Services',
     shareTitle: 'KB Insights',
     shareImage: '',
+    sharePath: '',
   },
 
   onLoad() {
@@ -76,7 +79,23 @@ Page({
     }
   },
 
+  onReaderShareChange(event: WechatMiniprogram.CustomEvent) {
+    const detail = event.detail as { title?: string; imageUrl?: string; path?: string };
+    this.setData({
+      shareTitle: detail.title || 'KB Insights',
+      shareImage: detail.imageUrl || '',
+      sharePath: detail.path || '',
+    });
+  },
+
   onShareAppMessage() {
+    if (this.data.readerVisible && this.data.sharePath) {
+      return {
+        title: this.data.shareTitle || 'KB Insights',
+        path: this.data.sharePath,
+        imageUrl: this.data.shareImage || undefined,
+      };
+    }
     return {
       title: this.data.shareTitle || 'KB Insights',
       path: '/pages/services/index',
@@ -149,6 +168,9 @@ Page({
     this.setData({
       readerVisible: false,
       readerReportId: '',
+      sharePath: '',
+      shareTitle: 'KB Insights',
+      shareImage: '',
     });
   },
 
@@ -179,6 +201,13 @@ Page({
     const card =
       Number.isInteger(cardIndex) && cardIndex >= 0 ? this.data.heroCards[cardIndex] : undefined;
     const feature = resolveServiceHeroFeature(heroId || card?.id, title || card?.title);
+    if (feature === 'fast-phm' && (isIdentityGuardBypassEnabled() || isEmployeeIdentity())) {
+      wx.navigateTo({
+        url: MY_DASHBOARD_PAGE_PATH,
+        fail: () => wx.redirectTo({ url: MY_DASHBOARD_PAGE_PATH }),
+      });
+      return;
+    }
     if (feature === 'digital-cbm' || feature === 'fast-phm') {
       openServiceFeatureIntro(feature);
       return;
