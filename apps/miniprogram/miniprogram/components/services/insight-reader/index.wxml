@@ -59,7 +59,7 @@
           >
             <view class="book-leaf__hinge">
               <view class="book-leaf__face book-leaf__face--front">
-                <reader-page page="{{flipLeafPage || currentPage}}"></reader-page>
+                <reader-page page="{{flipLeafPage || currentPage}}" bind:zoomchange="onPageZoom"></reader-page>
                 <view class="book-leaf__curl"></view>
                 <view class="book-leaf__sheen"></view>
               </view>
@@ -83,6 +83,7 @@
         class="insight-reader__swiper"
         current="{{current}}"
         duration="{{280}}"
+        disable-touch="{{pageZoomed}}"
         bindchange="onSwiperChange"
       >
         <swiper-item wx:for="{{pages}}" wx:key="id">
@@ -91,7 +92,7 @@
             wx:if="{{index >= current - 1 && index <= current + 1}}"
             class="insight-reader__page-wrap"
           >
-            <reader-page page="{{item}}" isMapMode="{{isMapMode}}"></reader-page>
+            <reader-page page="{{item}}" isMapMode="{{isMapMode}}" bind:zoomchange="onPageZoom"></reader-page>
           </view>
         </swiper-item>
       </swiper>

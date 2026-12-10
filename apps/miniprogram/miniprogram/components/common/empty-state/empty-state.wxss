@@ -17,7 +17,7 @@
 }
 
 .empty-state__title {
-  font-size: 28rpx;
+  font-size: 30rpx;
   font-weight: 600;
   color: var(--kb-text);
   line-height: 1.4;
@@ -25,7 +25,7 @@
 
 .empty-state__desc {
   margin-top: 10rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: var(--kb-text-muted);
   line-height: 1.5;
 }
@@ -89,7 +89,7 @@
 }
 
 .standby__title {
-  font-size: 32rpx;
+  font-size: 34rpx;
   font-weight: 700;
   color: #16324f;
   line-height: 1.4;
@@ -97,7 +97,7 @@
 
 .standby__desc {
   margin-top: 14rpx;
-  font-size: 24rpx;
+  font-size: 26rpx;
   letter-spacing: 0.4rpx;
   color: #8a6a45;
   line-height: 1.5;

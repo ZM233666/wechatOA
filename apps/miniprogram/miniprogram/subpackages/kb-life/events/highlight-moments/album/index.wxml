@@ -12,8 +12,10 @@
           src="/subpackages/kb-life/assets/images/event-highlights.png"
           mode="aspectFit"
         ></image>
-        <text class="event-detail__hero-title">{{album.title}}</text>
-        <text class="event-detail__hero-subtitle" wx:if="{{album.subtitle}}">{{album.subtitle}}</text>
+        <view class="album-detail__hero-copy">
+          <text class="event-detail__hero-title">{{album.title}}</text>
+          <text class="event-detail__hero-subtitle" wx:if="{{album.subtitle}}">{{album.subtitle}}</text>
+        </view>
       </view>
 
       <view class="event-detail__body album-detail">
@@ -23,8 +25,9 @@
           src="{{media.imageSrc(album.coverImage)}}"
           mode="widthFix"
         ></image>
-        <text class="album-detail__content" wx:if="{{album.content}}">{{album.content}}</text>
-        <text class="album-detail__published" wx:if="{{album.dateLabel}}">发布日期 {{album.dateLabel}}</text>
+        <view class="album-detail__headline" wx:if="{{album.dateLabel}}">
+          <text class="album-detail__published">发布日期 {{album.dateLabel}}</text>
+        </view>
 
         <view class="album-grid" wx:if="{{album.images.length}}">
           <image

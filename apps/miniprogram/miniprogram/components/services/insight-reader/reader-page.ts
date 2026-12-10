@@ -36,5 +36,9 @@ Component({
       if (this.data.imageLoading) return;
       return this.loadProtectedImage();
     },
+    onZoomChange(event: WechatMiniprogram.CustomEvent) {
+      const zoomed = Boolean((event.detail as { zoomed?: boolean })?.zoomed);
+      this.triggerEvent('zoomchange', { zoomed });
+    },
   },
 });

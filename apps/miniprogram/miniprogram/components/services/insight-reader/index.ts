@@ -145,10 +145,12 @@ Component({
     /** 向前翻页落定：先藏起顶层叶再复位 transform，避免 -92° 弹回闪烁 */
     bookSwapMask: false,
     bookEntered: false,
+    pageZoomed: false,
     bookGesture: {
       canPrev: false,
       canNext: false,
       resetToken: 0,
+      zoomed: false,
     },
   },
 
@@ -305,10 +307,12 @@ Component({
             flipping: false,
             flipDirection: '',
             bookEntered: false,
+            pageZoomed: false,
             bookGesture: {
               canPrev: false,
               canNext,
               resetToken: 1,
+              zoomed: false,
             },
           },
           () => {
@@ -365,10 +369,12 @@ Component({
         flipLeafPage: currentPage,
         flipping: false,
         flipDirection: '',
+        pageZoomed: false,
         bookGesture: {
           canPrev,
           canNext,
           resetToken: (this.data.bookGesture?.resetToken || 0) + 1,
+          zoomed: false,
         },
       });
     },
@@ -397,6 +403,7 @@ Component({
         canPrev,
         canNext,
         resetToken: resetToken + 1,
+        zoomed: false,
       };
 
       if (options.direction === 'next') {
@@ -409,6 +416,7 @@ Component({
           flipping: false,
           flipDirection: '',
           bookSwapMask: true,
+          pageZoomed: false,
           bookGesture: gesture,
         });
         await new Promise((resolve) => setTimeout(resolve, FLIP_SWAP_FRAME_MS));
@@ -425,6 +433,7 @@ Component({
         canNext,
         currentPage,
         underPage,
+        pageZoomed: false,
         flipping: false,
         flipDirection: '',
         bookSwapMask: false,
@@ -654,6 +663,20 @@ Component({
         fail: () => {
           wx.hideLoading();
           wx.showToast({ title: '文件下载失败', icon: 'none' });
+        },
+      });
+    },
+
+    onPageZoom(event: WechatMiniprogram.CustomEvent) {
+      const zoomed = Boolean((event.detail as { zoomed?: boolean })?.zoomed);
+      if (zoomed === this.data.pageZoomed && zoomed === this.data.bookGesture.zoomed) {
+        return;
+      }
+      this.setData({
+        pageZoomed: zoomed,
+        bookGesture: {
+          ...this.data.bookGesture,
+          zoomed,
         },
       });
     },

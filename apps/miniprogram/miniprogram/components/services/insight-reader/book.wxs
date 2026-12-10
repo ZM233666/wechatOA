@@ -34,8 +34,15 @@ function resetLeaf(instance) {
 
 function touchStart(event, ownerInstance) {
   var state = ownerInstance.getState()
-  if (state.locked) return
-  var touch = event.touches[0]
+  if (state.locked || state.zoomed) return
+  var touches = event.touches || []
+  if (touches.length > 1) {
+    state.pinching = true
+    state.active = false
+    state.dragging = false
+    return
+  }
+  var touch = touches[0]
   if (!touch) return
   state.active = true
   state.dragging = false
@@ -49,8 +56,19 @@ function touchStart(event, ownerInstance) {
 
 function touchMove(event, ownerInstance) {
   var state = ownerInstance.getState()
+  var touches = event.touches || []
+  if (state.zoomed || state.pinching || touches.length > 1) {
+    if (state.dragging) {
+      state.dragging = false
+      state.active = false
+      resetLeaf(event.instance)
+      ownerInstance.callMethod('onBookFlipCancel', {})
+    }
+    state.pinching = touches.length > 1
+    return
+  }
   if (!state.active || state.locked) return
-  var touch = event.touches[0]
+  var touch = touches[0]
   if (!touch) return
 
   var dx = touch.clientX - state.startX
@@ -87,6 +105,10 @@ function touchMove(event, ownerInstance) {
 
 function touchEnd(event, ownerInstance) {
   var state = ownerInstance.getState()
+  if (state.pinching && (!event.touches || event.touches.length < 2)) {
+    state.pinching = false
+  }
+  if (state.zoomed || state.pinching) return
   if (!state.active || state.locked) return
 
   var touch = event.changedTouches[0]
@@ -143,6 +165,7 @@ function syncProps(newValue, oldValue, ownerInstance, instance) {
   if (!newValue) return
   state.canNext = !!newValue.canNext
   state.canPrev = !!newValue.canPrev
+  state.zoomed = !!newValue.zoomed
   if (newValue.resetToken !== state.resetToken) {
     state.resetToken = newValue.resetToken
     state.locked = false

@@ -28,7 +28,7 @@ page {
 
 .news-detail__badge {
   display: inline-block;
-  font-size: 20rpx;
+  font-size: 22rpx;
   font-weight: 500;
   color: #003b70;
   background: #eff6ff;
@@ -39,7 +39,7 @@ page {
 
 .news-detail__title {
   display: block;
-  font-size: 36rpx;
+  font-size: 38rpx;
   font-weight: 700;
   color: #111827;
   line-height: 1.4;
@@ -48,7 +48,7 @@ page {
 
 .news-detail__subtitle {
   display: block;
-  font-size: 28rpx;
+  font-size: 30rpx;
   color: #4b5563;
   line-height: 1.5;
   margin-bottom: 16rpx;
@@ -56,7 +56,7 @@ page {
 
 .news-detail__meta {
   display: block;
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: #9ca3af;
   margin-bottom: 40rpx;
 }
@@ -80,7 +80,7 @@ page {
 
 .news-detail__content {
   display: block;
-  font-size: 28rpx;
+  font-size: 30rpx;
   color: #374151;
   line-height: 1.7;
   margin-bottom: 28rpx;
@@ -89,7 +89,7 @@ page {
 .news-empty {
   padding: 80rpx 48rpx;
   text-align: center;
-  font-size: 26rpx;
+  font-size: 28rpx;
   color: #9ca3af;
 }
 
@@ -124,7 +124,7 @@ page {
 }
 
 .news-detail__star {
-  font-size: 44rpx;
+  font-size: 46rpx;
   line-height: 1;
   color: #9ca3af;
 }

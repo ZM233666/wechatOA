@@ -162,7 +162,7 @@
   border-radius: 0;
   background: #ffffff;
   color: #111111;
-  font-size: 32rpx;
+  font-size: 26rpx;
   line-height: 112rpx;
   text-align: center;
 }
@@ -182,7 +182,7 @@
 .insight-reader__btn-text,
 .insight-reader__btn-icon {
   color: #ffffff;
-  font-size: 28rpx;
+  font-size: 30rpx;
   line-height: 1;
 }
 
@@ -507,7 +507,7 @@
   border-radius: 999rpx;
   background: rgba(20, 16, 12, 0.55);
   color: rgba(245, 230, 205, 0.88);
-  font-size: 20rpx;
+  font-size: 22rpx;
   letter-spacing: 2rpx;
   border: 1rpx solid rgba(212, 175, 120, 0.22);
 }
@@ -553,7 +553,7 @@
 
 .insight-reader__nav-icon {
   color: #ffffff;
-  font-size: 44rpx;
+  font-size: 46rpx;
   line-height: 1;
   margin-top: -4rpx;
 }
@@ -582,7 +582,7 @@
 
 .insight-reader__meta {
   color: #9ca3af;
-  font-size: 22rpx;
+  font-size: 24rpx;
   flex-shrink: 0;
 }
 
@@ -600,7 +600,7 @@
   white-space: nowrap;
   text-align: right;
   color: rgba(245, 230, 205, 0.72);
-  font-size: 20rpx;
+  font-size: 22rpx;
 }
 
 .insight-reader__thumbs {
@@ -664,7 +664,7 @@
 }
 
 .insight-reader__thumb-text {
-  font-size: 18rpx;
+  font-size: 20rpx;
   font-weight: 700;
   color: #ffffff;
 }

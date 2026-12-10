@@ -36,7 +36,7 @@
 
 .app-tab-bar__text {
   margin-top: 6rpx;
-  font-size: 24rpx;
+  font-size: 26rpx;
   line-height: 1.2;
   color: #8a94a3;
 }

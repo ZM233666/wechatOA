@@ -16,7 +16,7 @@
 }
 
 .section-title__title {
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 700;
   color: var(--kb-navy-strong);
   line-height: 1.3;
@@ -24,7 +24,7 @@
 
 .section-title__subtitle {
   margin-left: 12rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 400;
   color: var(--kb-text-muted);
   line-height: 1.3;
@@ -36,6 +36,6 @@
 }
 
 .section-title__more-text {
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: var(--kb-text-muted);
 }

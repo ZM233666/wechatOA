@@ -35,7 +35,7 @@ page {
 
 .handbook-hero__title {
   display: block;
-  font-size: 32rpx;
+  font-size: 34rpx;
   font-weight: 700;
   color: #ffffff;
   text-align: center;
@@ -45,7 +45,7 @@ page {
 .handbook-hero__edition {
   display: block;
   margin-top: 10rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: rgba(255, 255, 255, 0.88);
   text-align: center;
 }
@@ -56,7 +56,7 @@ page {
 
 .handbook-hero__intro {
   display: block;
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: #4b5563;
   line-height: 1.7;
 }
@@ -84,7 +84,7 @@ page {
 }
 
 .handbook-hero__btn-text {
-  font-size: 26rpx;
+  font-size: 28rpx;
   font-weight: 700;
   color: #ffffff;
 }

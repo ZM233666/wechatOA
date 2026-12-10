@@ -1,5 +1,6 @@
 <wxs src="../../../../utils/media-url.wxs" module="media" />
-<view class="page page--event-detail">
+<wxs src="./rail.wxs" module="rail" />
+<view class="page page--event-detail page--highlights">
   <nav-brand title="Highlights" show-back="{{true}}"></nav-brand>
 
   <view wx:if="{{pageStatus === 'loading'}}" class="event-detail__state">加载中…</view>
@@ -17,24 +18,55 @@
       </view>
 
       <view class="event-detail__body highlight-albums">
-        <view wx:if="{{!section.albums.length}}" class="event-detail__state highlight-intro__empty">更多精彩，即将与你分享</view>
-        <view
-          class="highlight-album tap-feedback"
-          wx:for="{{section.albums}}"
-          wx:key="id"
-          data-id="{{item.id}}"
-          hover-stop-propagation="{{true}}"
-          catchtap="onAlbumTap"
-        >
-          <image class="highlight-album__cover" src="{{media.imageSrc(item.coverImage)}}" mode="aspectFill"></image>
-          <view class="highlight-album__meta">
-            <text class="highlight-album__title">{{item.title}}</text>
-            <text class="highlight-album__subtitle" wx:if="{{item.subtitle}}">{{item.subtitle}}</text>
-            <text class="highlight-album__info">
-              {{item.dateLabel ? item.dateLabel + ' · ' : ''}}{{item.imageCount}} 张
-            </text>
+        <view wx:if="{{!groups.length}}" class="event-detail__state highlight-intro__empty">更多精彩，即将与你分享</view>
+        <view wx:else class="history">
+          <view class="history__list">
+            <view class="history__group" wx:for="{{groups}}" wx:key="year">
+              <view class="history__year" id="hl-year-{{item.year}}">
+                <view class="history__year-badge">{{item.year}}</view>
+              </view>
+              <block wx:for="{{item.albums}}" wx:for-item="album" wx:key="id">
+                <view wx:if="{{album.monthText}}" class="history__month">{{album.monthText}}</view>
+                <view
+                  class="history__event highlight-album tap-feedback"
+                  data-id="{{album.id}}"
+                  hover-stop-propagation="{{true}}"
+                  catchtap="onAlbumTap"
+                >
+                  <view class="history__dot"></view>
+                  <image class="highlight-album__cover" src="{{media.imageSrc(album.coverImage)}}" mode="aspectFill"></image>
+                  <view class="highlight-album__meta">
+                    <text class="highlight-album__title">{{album.title}}</text>
+                    <text class="highlight-album__subtitle" wx:if="{{album.subtitle}}">{{album.subtitle}}</text>
+                    <text class="highlight-album__info">
+                      {{album.dateLabel ? album.dateLabel + ' · ' : ''}}{{album.imageCount}} 张
+                    </text>
+                  </view>
+                  <text class="highlight-album__arrow">›</text>
+                </view>
+              </block>
+            </view>
           </view>
-          <text class="highlight-album__arrow">›</text>
+
+          <view
+            class="history__rail"
+            style="top: {{railTop}}px; height: {{railHeight}}px;"
+            catchtouchstart="onRailStart"
+            catchtouchmove="onRailMove"
+            catchtouchend="onRailEnd"
+            catchtouchcancel="onRailEnd"
+          >
+            <view
+              class="history__tick"
+              wx:for="{{groups}}"
+              wx:for-index="tickIndex"
+              wx:key="year"
+              style="top: {{item.tickPercent}}%;"
+            >
+              <text class="history__tick-year {{rail.yearClass(tickIndex, activeIndex, pointerFollow)}}">{{item.year}}</text>
+              <view class="history__tick-line" style="{{rail.lineStyle(tickIndex, groups.length, activeIndex, pointerFollow)}}"></view>
+            </view>
+          </view>
         </view>
       </view>
     </view>

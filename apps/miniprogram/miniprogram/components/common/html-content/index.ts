@@ -58,7 +58,13 @@ interface CarouselPart {
   loop: boolean;
 }
 
-type ContentPart = HtmlPart | CarouselPart;
+interface ImagePart {
+  id: string;
+  kind: 'image';
+  src: string;
+}
+
+type ContentPart = HtmlPart | CarouselPart | ImagePart;
 
 function attrValue(tag: string, name: string): string {
   const match = new RegExp(`\\s${name}\\s*=\\s*(['"])([\\s\\S]*?)\\1`, 'i').exec(tag);
@@ -276,9 +282,7 @@ function splitAnimatedGalleries(html: string): ContentPart[] {
     const span = expandToGalleryHost(html, match.start, match.end);
     const start = Math.max(span.start, cursor);
     const before = html.slice(cursor, start);
-    if (hasVisibleHtml(before)) {
-      parts.push({ id: `html-${index}`, kind: 'html', nodes: fitHtmlToScreen(before) });
-    }
+    partsFromHtml(before, `html-${index}`).forEach((part) => parts.push(part));
     const carousel = galleryPart(match.openTag, match.inner, `carousel-${index}`);
     if (carousel) {
       parts.push(carousel);
@@ -286,10 +290,8 @@ function splitAnimatedGalleries(html: string): ContentPart[] {
     cursor = Math.max(cursor, span.end);
   });
   const after = html.slice(cursor);
-  if (hasVisibleHtml(after)) {
-    parts.push({ id: 'html-end', kind: 'html', nodes: fitHtmlToScreen(after) });
-  }
-  return parts.filter((part) => part.kind === 'carousel' || part.nodes);
+  partsFromHtml(after, 'html-end').forEach((part) => parts.push(part));
+  return parts.filter((part) => part.kind === 'carousel' || part.kind === 'image' || Boolean(part.kind === 'html' && part.nodes));
 }
 
 function fitHtmlToScreen(html: string): string {
@@ -314,6 +316,36 @@ function fitHtmlToScreen(html: string): string {
     });
 }
 
+function partsFromHtml(html: string, idPrefix: string): ContentPart[] {
+  const fitted = fitHtmlToScreen(html);
+  if (!fitted) {
+    return [];
+  }
+  const parts: ContentPart[] = [];
+  const imgRe = /<img\b[^>]*?\ssrc\s*=\s*(['"])([\s\S]*?)\1[^>]*>/gi;
+  let last = 0;
+  let count = 0;
+  let match = imgRe.exec(fitted);
+  while (match) {
+    const before = fitted.slice(last, match.index);
+    if (hasVisibleHtml(before)) {
+      parts.push({ id: `${idPrefix}-h${count}`, kind: 'html', nodes: before });
+    }
+    const src = match[2].trim();
+    if (src) {
+      parts.push({ id: `${idPrefix}-i${count}`, kind: 'image', src });
+    }
+    last = match.index + match[0].length;
+    count += 1;
+    match = imgRe.exec(fitted);
+  }
+  const after = fitted.slice(last);
+  if (hasVisibleHtml(after)) {
+    parts.push({ id: `${idPrefix}-h${count}`, kind: 'html', nodes: after });
+  }
+  return parts;
+}
+
 Component({
   properties: {
     html: {
@@ -330,9 +362,7 @@ Component({
       const galleries = splitAnimatedGalleries(source);
       const parts = galleries.length
         ? galleries
-        : hasVisibleHtml(source)
-          ? [{ id: 'html-0', kind: 'html' as const, nodes: fitHtmlToScreen(source) }]
-          : [];
+        : partsFromHtml(source, 'html-0');
       this.setData({ parts });
     },
   },

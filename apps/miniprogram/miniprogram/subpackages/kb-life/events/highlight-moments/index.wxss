@@ -1,7 +1,126 @@
 @import '../detail-common.wxss';
 
+.page--highlights .event-detail__card {
+  overflow: visible;
+}
+
+.page--highlights .event-detail__hero--highlights {
+  border-radius: 24rpx 24rpx 0 0;
+}
+
 .highlight-albums {
   padding-top: 8rpx;
+}
+
+.history__list {
+  padding-right: 56rpx;
+}
+
+.history__group {
+  position: relative;
+  padding-left: 36rpx;
+}
+
+.history__group::before {
+  content: '';
+  position: absolute;
+  left: 10rpx;
+  top: 28rpx;
+  bottom: 8rpx;
+  width: 2rpx;
+  background: #e5e7eb;
+}
+
+.history__year {
+  position: relative;
+  z-index: 1;
+  margin: 4rpx 0 16rpx;
+}
+
+.history__year-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 40rpx;
+  padding: 0 16rpx;
+  border-radius: 999rpx;
+  background: #003b70;
+  color: #ffffff;
+  font-size: 24rpx;
+  font-weight: 700;
+  line-height: 40rpx;
+}
+
+.history__month {
+  margin: 0 0 12rpx 4rpx;
+  color: #9ca3af;
+  font-size: 22rpx;
+  line-height: 1.4;
+}
+
+.history__event {
+  position: relative;
+}
+
+.history__dot {
+  position: absolute;
+  left: -32rpx;
+  top: 64rpx;
+  width: 16rpx;
+  height: 16rpx;
+  border: 4rpx solid #003b70;
+  border-radius: 50%;
+  background: #ffffff;
+  box-sizing: border-box;
+  z-index: 1;
+}
+
+.history__rail {
+  position: fixed;
+  right: 8rpx;
+  width: 120rpx;
+  z-index: 30;
+}
+
+.history__tick {
+  position: absolute;
+  right: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.history__tick-line {
+  height: 4rpx;
+  border-radius: 2rpx;
+  background: #003b70;
+  transition: width 160ms ease, opacity 160ms ease, background 160ms ease;
+}
+
+.history__tick-year {
+  margin-right: 10rpx;
+  color: #111111;
+  font-size: 24rpx;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(8rpx);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.history__tick-year--near {
+  opacity: 0.55;
+  transform: translateX(0);
+  font-size: 22rpx;
+}
+
+.history__tick-year--on {
+  opacity: 1;
+  transform: translateX(0);
+  font-size: 28rpx;
 }
 
 .highlight-intro__empty {
@@ -33,7 +152,7 @@
 
 .highlight-album__title {
   display: block;
-  font-size: 28rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: #111827;
   line-height: 1.35;
@@ -42,7 +161,7 @@
 .highlight-album__subtitle {
   display: block;
   margin-top: 6rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: #6b7280;
   line-height: 1.4;
 }
@@ -50,12 +169,12 @@
 .highlight-album__info {
   display: block;
   margin-top: 8rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: #9ca3af;
 }
 
 .highlight-album__arrow {
-  font-size: 36rpx;
+  font-size: 38rpx;
   color: #9ca3af;
   margin-left: 8rpx;
 }

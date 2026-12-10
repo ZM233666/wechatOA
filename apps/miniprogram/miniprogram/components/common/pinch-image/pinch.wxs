@@ -1,0 +1,112 @@
+function clamp(value, min, max) {
+  if (value < min) return min
+  if (value > max) return max
+  return value
+}
+
+function distance(a, b) {
+  var dx = a.clientX - b.clientX
+  var dy = a.clientY - b.clientY
+  return Math.sqrt(dx * dx + dy * dy)
+}
+
+function apply(instance, scale, x, y) {
+  if (!instance) return
+  instance.setStyle({
+    transform: 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')',
+    'transform-origin': 'center center',
+  })
+}
+
+function emitZoom(ownerInstance, state, zoomed) {
+  if (state.zoomed === zoomed) return
+  state.zoomed = zoomed
+  ownerInstance.callMethod('onZoomed', { zoomed: zoomed })
+}
+
+function touchStart(event, ownerInstance) {
+  var state = ownerInstance.getState()
+  var touches = event.touches || []
+  if (touches.length >= 2) {
+    state.pinching = true
+    state.panning = false
+    state.startDist = distance(touches[0], touches[1]) || 1
+    state.startScale = state.scale || 1
+    return
+  }
+  if (touches.length === 1 && (state.scale || 1) > 1.02) {
+    state.panning = true
+    state.startX = touches[0].clientX
+    state.startY = touches[0].clientY
+    state.originX = state.x || 0
+    state.originY = state.y || 0
+  }
+}
+
+function touchMove(event, ownerInstance) {
+  var state = ownerInstance.getState()
+  var touches = event.touches || []
+  if (touches.length >= 2 && state.pinching) {
+    var dist = distance(touches[0], touches[1]) || 1
+    var scale = clamp((state.startScale || 1) * (dist / (state.startDist || 1)), 1, 4)
+    var limit = (scale - 1) * 240
+    var x = clamp(state.x || 0, -limit, limit)
+    var y = clamp(state.y || 0, -limit, limit)
+    if (scale <= 1.02) {
+      scale = 1
+      x = 0
+      y = 0
+    }
+    state.scale = scale
+    state.x = x
+    state.y = y
+    apply(event.instance, scale, x, y)
+    emitZoom(ownerInstance, state, scale > 1.02)
+    return
+  }
+  if (state.panning && touches.length === 1 && (state.scale || 1) > 1.02) {
+    var limit = ((state.scale || 1) - 1) * 240
+    var x = clamp(state.originX + touches[0].clientX - state.startX, -limit, limit)
+    var y = clamp(state.originY + touches[0].clientY - state.startY, -limit, limit)
+    state.x = x
+    state.y = y
+    apply(event.instance, state.scale || 1, x, y)
+  }
+}
+
+function touchEnd(event, ownerInstance) {
+  var state = ownerInstance.getState()
+  var touches = event.touches || []
+  if (touches.length >= 2) return
+  state.pinching = false
+  state.panning = false
+  if ((state.scale || 1) <= 1.02) {
+    state.scale = 1
+    state.x = 0
+    state.y = 0
+    apply(event.instance, 1, 0, 0)
+    emitZoom(ownerInstance, state, false)
+  }
+}
+
+function sync(newValue, oldValue, ownerInstance, instance) {
+  var state = ownerInstance.getState()
+  if (!newValue) return
+  if (newValue.resetKey !== state.resetKey) {
+    state.resetKey = newValue.resetKey
+    state.scale = 1
+    state.x = 0
+    state.y = 0
+    state.pinching = false
+    state.panning = false
+    apply(instance, 1, 0, 0)
+    emitZoom(ownerInstance, state, false)
+  }
+}
+
+module.exports = {
+  touchStart: touchStart,
+  touchMove: touchMove,
+  touchEnd: touchEnd,
+  sync: sync,
+}

@@ -41,7 +41,7 @@
 }
 
 .nav-brand__back-icon {
-  font-size: 52rpx;
+  font-size: 54rpx;
   line-height: 1;
   color: #003b70;
   font-weight: 400;

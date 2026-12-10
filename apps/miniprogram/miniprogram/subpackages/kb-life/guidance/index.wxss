@@ -13,7 +13,7 @@ page {
 
 .guidance__heading {
   display: block;
-  font-size: 40rpx;
+  font-size: 42rpx;
   font-weight: 700;
   color: #003b70;
   margin-bottom: 8rpx;
@@ -21,7 +21,7 @@ page {
 
 .guidance__heading-sub {
   display: block;
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: #6b7280;
   margin-bottom: 24rpx;
 }
@@ -60,7 +60,7 @@ page {
 
 .guidance-card__title {
   display: block;
-  font-size: 28rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: #111827;
   line-height: 1.35;
@@ -69,13 +69,13 @@ page {
 .guidance-card__subtitle {
   display: block;
   margin-top: 6rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: #6b7280;
   line-height: 1.4;
 }
 
 .guidance-card__arrow {
-  font-size: 36rpx;
+  font-size: 38rpx;
   color: #9ca3af;
   line-height: 1;
   margin-left: 12rpx;
@@ -84,7 +84,7 @@ page {
 .guidance__state {
   padding: 32rpx 0;
   text-align: center;
-  font-size: 28rpx;
+  font-size: 30rpx;
   color: #6b7280;
 }
 

@@ -70,7 +70,7 @@ page {
 .insight-cover__kicker {
   display: block;
   height: 24rpx;
-  font-size: 18rpx;
+  font-size: 20rpx;
   line-height: 24rpx;
   color: #6b7280;
   overflow: hidden;
@@ -85,7 +85,7 @@ page {
   overflow: hidden;
   margin-top: 6rpx;
   height: 64rpx;
-  font-size: 24rpx;
+  font-size: 26rpx;
   font-weight: 700;
   color: #003b70;
   line-height: 32rpx;
@@ -106,7 +106,7 @@ page {
   right: 16rpx;
   z-index: 2;
   padding: 6rpx 12rpx;
-  font-size: 16rpx;
+  font-size: 18rpx;
   font-weight: 600;
   color: #ffffff;
   background: #cda96a;

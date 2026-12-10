@@ -1,0 +1,39 @@
+function lineStyle(index, count, activeIndex, following) {
+  var total = count || 1
+  var mid = (total - 1) / 2
+  var fromMid = total <= 1 ? 0 : Math.abs(index - mid) / (mid || 1)
+  var opacity = total > 4 ? 1 - fromMid * 0.45 : 1
+  if (opacity < 0.45) opacity = 0.45
+  var width = 22
+  var color = '#003b70'
+  if (following) {
+    var dist = Math.abs(index - activeIndex)
+    if (dist === 0) {
+      width = 52
+      opacity = 1
+      color = '#003b70'
+    } else if (dist === 1) {
+      width = 36
+      opacity = 0.9
+      color = '#003b70'
+    } else if (dist === 2) {
+      width = 28
+      opacity = Math.max(opacity, 0.6)
+      color = '#003b70'
+    }
+  }
+  return 'width:' + width + 'rpx;opacity:' + opacity + ';background:' + color + ';'
+}
+
+function yearClass(index, activeIndex, following) {
+  if (!following) return ''
+  var dist = Math.abs(index - activeIndex)
+  if (dist === 0) return 'history__tick-year--on'
+  if (dist === 1) return 'history__tick-year--near'
+  return ''
+}
+
+module.exports = {
+  lineStyle: lineStyle,
+  yearClass: yearClass,
+}

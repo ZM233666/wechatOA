@@ -15,19 +15,19 @@
 }
 
 .status-feedback__label {
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 600;
   color: var(--kb-text-secondary);
 }
 
 .status-feedback__hint {
-  font-size: 20rpx;
+  font-size: 22rpx;
   color: var(--kb-text-muted);
 }
 
 .status-feedback__url {
   display: block;
-  font-size: 20rpx;
+  font-size: 22rpx;
   color: var(--kb-text-muted);
   word-break: break-all;
   margin-bottom: 16rpx;
@@ -41,7 +41,7 @@
   border-radius: var(--kb-radius-xs);
   background: var(--kb-navy-strong);
   color: #ffffff;
-  font-size: 24rpx;
+  font-size: 26rpx;
 }
 
 .status-feedback__btn::after {
@@ -56,7 +56,7 @@
 }
 
 .status-feedback__text {
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: var(--kb-text-secondary);
   word-break: break-all;
 }

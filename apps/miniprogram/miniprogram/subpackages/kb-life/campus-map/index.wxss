@@ -43,7 +43,7 @@ page {
 
 .campus-map__back-icon {
   color: #d1d5db;
-  font-size: 48rpx;
+  font-size: 50rpx;
   line-height: 1;
   font-weight: 300;
 }
@@ -52,7 +52,7 @@ page {
   flex: 1;
   text-align: center;
   color: #ffffff;
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 700;
   margin-right: 48rpx;
 }
@@ -119,7 +119,7 @@ page {
 
 .campus-map__tool-icon {
   color: #ffffff;
-  font-size: 44rpx;
+  font-size: 46rpx;
   font-weight: 500;
   line-height: 1;
 }

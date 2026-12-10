@@ -55,34 +55,18 @@
 
   <block wx:elif="{{page.type === 'sheet'}}">
     <view class="reader-page__sheet-stage">
-      <movable-area wx:if="{{isMapMode}}" class="reader-page__map-area" scale-area>
-        <movable-view
-          class="reader-page__map-view"
-          direction="all"
-          scale="{{true}}"
-          scale-min="{{0.8}}"
-          scale-max="{{4}}"
-          scale-value="{{1}}"
-          inertia="{{true}}"
-        >
-          <image
-            class="reader-page__sheet-fit"
-            src="{{page.coverImage}}"
-            mode="aspectFit"
-            show-menu-by-longpress
-          ></image>
-        </movable-view>
-      </movable-area>
-      <view wx:elif="{{page.protectedImage && !protectedImagePath}}" class="reader-page__image-status" catchtap="onRetryImage">
+      <view wx:if="{{page.protectedImage && !protectedImagePath}}" class="reader-page__image-status" catchtap="onRetryImage">
         <text>{{imageLoading ? '正在加载页面…' : imageError}}</text>
       </view>
-      <image
+      <pinch-image
         wx:else
-        class="reader-page__sheet-fit"
         src="{{page.protectedImage ? protectedImagePath : page.coverImage}}"
         mode="aspectFit"
-        show-menu-by-longpress
-      ></image>
+        height-mode="fill"
+        show-menu="{{true}}"
+        reset-key="{{page.id}}"
+        bind:zoomchange="onZoomChange"
+      ></pinch-image>
     </view>
   </block>
 

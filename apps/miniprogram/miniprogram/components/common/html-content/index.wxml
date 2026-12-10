@@ -1,6 +1,14 @@
 <view class="html-content">
   <block wx:for="{{parts}}" wx:key="id">
     <rich-text wx:if="{{item.kind === 'html'}}" nodes="{{item.nodes}}"></rich-text>
+    <pinch-image
+      wx:elif="{{item.kind === 'image'}}"
+      class="html-content__photo"
+      src="{{item.src}}"
+      mode="widthFix"
+      height-mode="auto"
+      reset-key="{{item.id}}"
+    ></pinch-image>
     <view wx:elif="{{item.kind === 'carousel'}}" class="html-content__carousel">
       <swiper
         class="html-content__swiper"
@@ -13,7 +21,13 @@
         duration="400"
       >
         <swiper-item wx:for="{{item.slides}}" wx:for-item="slide" wx:key="url">
-          <image class="html-content__slide" src="{{slide.url}}" mode="aspectFit"></image>
+          <pinch-image
+            class="html-content__slide"
+            src="{{slide.url}}"
+            mode="aspectFit"
+            height-mode="fill"
+            reset-key="{{slide.url}}"
+          ></pinch-image>
         </swiper-item>
       </swiper>
     </view>

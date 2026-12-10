@@ -38,7 +38,7 @@ page {
 }
 
 .calendar-card__arrow text {
-  font-size: 48rpx;
+  font-size: 50rpx;
   color: #ffffff;
   line-height: 1;
 }
@@ -54,7 +54,7 @@ page {
 }
 
 .calendar-card__year {
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: #bfdbfe;
   margin-bottom: 6rpx;
 }
@@ -66,7 +66,7 @@ page {
 }
 
 .calendar-card__month-cn {
-  font-size: 40rpx;
+  font-size: 42rpx;
   font-weight: 700;
   color: #ffffff;
   line-height: 1;
@@ -75,7 +75,7 @@ page {
 .calendar-card__month-en {
   margin-left: 10rpx;
   margin-bottom: 4rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: #dbeafe;
 }
 
@@ -92,7 +92,7 @@ page {
 .calendar-week__item {
   width: 14.28%;
   text-align: center;
-  font-size: 20rpx;
+  font-size: 22rpx;
   font-weight: 700;
   color: #6b7280;
   padding-bottom: 12rpx;
@@ -156,14 +156,14 @@ page {
 }
 
 .calendar-cell__day {
-  font-size: 26rpx;
+  font-size: 28rpx;
   color: #1f2937;
   line-height: 1;
 }
 
 .calendar-cell__name {
   margin-top: 6rpx;
-  font-size: 16rpx;
+  font-size: 18rpx;
   color: #ef4444;
   line-height: 1;
 }
@@ -172,7 +172,7 @@ page {
   position: absolute;
   top: 4rpx;
   right: 6rpx;
-  font-size: 16rpx;
+  font-size: 18rpx;
   font-weight: 700;
   line-height: 1;
 }
@@ -212,7 +212,7 @@ page {
 }
 
 .calendar-legend__mark text {
-  font-size: 16rpx;
+  font-size: 18rpx;
   font-weight: 700;
 }
 
@@ -235,7 +235,7 @@ page {
 }
 
 .calendar-legend__text {
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: #4b5563;
 }
 
@@ -257,7 +257,7 @@ page {
 }
 
 .schedule__title {
-  font-size: 32rpx;
+  font-size: 34rpx;
   font-weight: 700;
   color: #1f2937;
 }
@@ -278,7 +278,7 @@ page {
 }
 
 .schedule-empty text {
-  font-size: 26rpx;
+  font-size: 28rpx;
   color: #9ca3af;
   line-height: 1.6;
   text-align: center;
@@ -299,7 +299,7 @@ page {
 
 .schedule-item__name {
   display: block;
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 700;
   color: #1f2937;
 }
@@ -307,7 +307,7 @@ page {
 .schedule-item__days {
   display: block;
   margin-top: 8rpx;
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: #6b7280;
 }
 
@@ -321,14 +321,14 @@ page {
 }
 
 .schedule-item__range-cn {
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 600;
   color: #dc2626;
   line-height: 1.3;
 }
 
 .schedule-item__range-en {
-  font-size: 20rpx;
+  font-size: 22rpx;
   color: #dc2626;
   line-height: 1.3;
 }

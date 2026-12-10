@@ -44,7 +44,7 @@ page {
 
 .care-hero__title {
   display: block;
-  font-size: 40rpx;
+  font-size: 42rpx;
   font-weight: 700;
   color: #ffffff;
   line-height: 1.35;
@@ -53,7 +53,7 @@ page {
 
 .care-hero__subtitle {
   display: block;
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: rgba(255, 255, 255, 0.92);
   line-height: 1.55;
 }
@@ -86,7 +86,7 @@ page {
 }
 
 .care-section__title {
-  font-size: 32rpx;
+  font-size: 34rpx;
   font-weight: 700;
   color: #111827;
 }
@@ -114,7 +114,7 @@ page {
   position: absolute;
   top: 24rpx;
   left: 24rpx;
-  font-size: 20rpx;
+  font-size: 22rpx;
   font-weight: 700;
   color: #ffffff;
   background: #003b70;
@@ -136,7 +136,7 @@ page {
 
 .care-card__title {
   display: block;
-  font-size: 28rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: #111827;
   line-height: 1.4;
@@ -145,7 +145,7 @@ page {
 
 .care-card__desc {
   display: block;
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: #4b5563;
   line-height: 1.55;
   margin-bottom: 20rpx;
@@ -162,7 +162,7 @@ page {
   display: flex;
   flex-direction: row;
   align-items: center;
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: #9ca3af;
 }
 
@@ -173,7 +173,7 @@ page {
 }
 
 .care-card__more {
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 500;
   color: #003b70;
 }

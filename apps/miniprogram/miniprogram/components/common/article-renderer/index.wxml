@@ -16,14 +16,16 @@
     </view>
 
     <view wx:elif="{{item.type === 'image'}}" class="ar-image ar-image--{{item.layout}}">
-      <image
+      <pinch-image
         wx:if="{{!item.imageFailed}}"
         class="ar-image__img"
         src="{{item.image.url}}"
         mode="widthFix"
+        height-mode="auto"
+        reset-key="{{item.id}}"
         data-id="{{item.id}}"
-        binderror="onImageError"
-      ></image>
+        bind:error="onImageError"
+      ></pinch-image>
       <view wx:else class="ar-image__fallback">图片暂不可用</view>
       <text wx:if="{{item.caption}}" class="ar-image__caption">{{item.caption}}</text>
     </view>

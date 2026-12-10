@@ -13,7 +13,7 @@ page {
 
 .product-detail__title {
   display: block;
-  font-size: 40rpx;
+  font-size: 42rpx;
   font-weight: 700;
   color: #111827;
   margin-bottom: 24rpx;
@@ -30,7 +30,7 @@ page {
 
 .product-detail__desc {
   display: block;
-  font-size: 26rpx;
+  font-size: 28rpx;
   color: #374151;
   line-height: 1.7;
   margin-bottom: 40rpx;
@@ -38,7 +38,7 @@ page {
 
 .product-detail__section {
   display: block;
-  font-size: 36rpx;
+  font-size: 38rpx;
   font-weight: 700;
   color: #111827;
   margin-bottom: 24rpx;
@@ -70,7 +70,7 @@ page {
 
 .core-item__name {
   display: block;
-  font-size: 28rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: #003b70;
   margin-bottom: 8rpx;
@@ -78,7 +78,7 @@ page {
 
 .core-item__desc {
   display: block;
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: #4b5563;
   line-height: 1.5;
 }
@@ -89,7 +89,7 @@ page {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 28rpx;
+  font-size: 30rpx;
   font-weight: 700;
   margin-top: 12rpx;
   margin-bottom: 40rpx;
@@ -103,6 +103,6 @@ page {
 .product-empty {
   padding: 80rpx 32rpx;
   text-align: center;
-  font-size: 26rpx;
+  font-size: 28rpx;
   color: #9ca3af;
 }
