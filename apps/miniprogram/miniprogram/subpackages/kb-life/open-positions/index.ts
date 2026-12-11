@@ -4,7 +4,7 @@
  * 恢复时分别覆盖 index.ts 与 index.wxml。样式仍在 index.wxss。
  */
 const OPEN_POSITIONS_URL =
-  'https://knorr-bremse.tupu360.com/position/list?spm=5176.28103460.0.0.359d2988rJ5aqJ&enter=menu&type=TOTALRUITMENT&lang=zh_CN';
+  'https://knorr-bremse.tupu360.com/position/list?enter=menu&type=TOTALRUITMENT&lang=zh_CN';
 
 Page({
   data: {

@@ -9,4 +9,6 @@ export const TAB_CACHE_KEYS = {
   services: (identityRevision: number) => `services:online:${identityRevision}`,
   kbLifeEntries: (location: string) => `kb-life:entries:v8:${location}`,
   kbLifeWetalkFeatured: 'kb-life:wetalk:featured:v1',
+  /** v10：精彩瞬间列表已含后端 w360 缩略图，且不再附带整本 images[] */
+  kbLifeActivities: 'kb-life:activities:v10',
 } as const;

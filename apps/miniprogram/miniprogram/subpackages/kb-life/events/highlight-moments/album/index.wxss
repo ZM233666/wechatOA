@@ -43,12 +43,26 @@
   padding-top: 8rpx;
 }
 
+.album-detail__grid-loading {
+  padding: 24rpx 0 8rpx;
+  color: #9ca3af;
+  font-size: 24rpx;
+}
+
+.album-detail__cover-wrap {
+  width: 100%;
+  height: 360rpx;
+  margin: 20rpx 0 24rpx;
+  border-radius: 20rpx;
+  overflow: hidden;
+  background: #e5e7eb;
+  box-shadow: 0 12rpx 28rpx rgba(17, 24, 39, 0.08);
+}
+
 .album-detail__cover {
   display: block;
   width: 100%;
-  border-radius: 20rpx;
-  margin: 20rpx 0 24rpx;
-  box-shadow: 0 12rpx 28rpx rgba(17, 24, 39, 0.08);
+  height: 100%;
 }
 
 .album-detail__headline {
@@ -90,6 +104,8 @@
   height: 248rpx;
   border-radius: 22rpx;
   display: block;
+  overflow: hidden;
+  background: #e5e7eb;
   box-shadow: 0 8rpx 18rpx rgba(17, 24, 39, 0.06);
 }
 

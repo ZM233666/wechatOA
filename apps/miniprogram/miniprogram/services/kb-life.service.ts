@@ -14,6 +14,7 @@ import { isIdentityAuthError } from '../utils/identity-access';
 import { getAccessToken } from './auth-session';
 import { getLoginCodeQueryParams } from './identity-binding.service';
 import { readPersistedSnapshot, withPersistedStaleWhileRevalidate } from './persisted-swr';
+import { prefetchImageUrls } from '../utils/image-display-cache';
 import { get, post, withRequestCache } from './request';
 import { RequestError } from '../types/api';
 
@@ -888,6 +889,11 @@ export interface HighlightMomentAlbumDetailView {
   dateLabel: string;
   coverImage: string;
   images: HighlightMomentAlbumImageView[];
+  imageCount?: number;
+  totalCount?: number;
+  page?: number;
+  pageSize?: number;
+  hasMore?: boolean;
 }
 
 interface ActivitiesDto {
@@ -926,6 +932,7 @@ interface ActivitiesDto {
       publishedAt?: string;
       published_at?: string;
       coverImage: ImageResource;
+      imageCount?: number;
       images: Array<ImageResource & { allowDownload: boolean }>;
     }>;
   } | null;
@@ -963,14 +970,28 @@ function mapHighlightMomentsSection(
       occurredOn: normalizeOccurredOn(album.occurred_on || album.occurredOn || ''),
       publishedAt: normalizePublishedAt(album.publishedAt || album.published_at || ''),
       coverImage: toAssetUrl(album.coverImage),
-      imageCount: album.images.length,
+      imageCount:
+        typeof album.imageCount === 'number' && album.imageCount >= 0
+          ? album.imageCount
+          : album.images.length,
     })),
   };
 }
 
-function mapHighlightMomentAlbumDetail(
-  album: NonNullable<ActivitiesDto['highlightMoments']>['albums'][number],
-): HighlightMomentAlbumDetailView {
+type HighlightAlbumDetailDto = NonNullable<ActivitiesDto['highlightMoments']>['albums'][number] & {
+  totalCount?: number;
+  page?: number;
+  pageSize?: number;
+  hasMore?: boolean;
+};
+
+function mapHighlightMomentAlbumDetail(album: HighlightAlbumDetailDto): HighlightMomentAlbumDetailView {
+  const total =
+    typeof album.totalCount === 'number'
+      ? album.totalCount
+      : typeof album.imageCount === 'number'
+        ? album.imageCount
+        : album.images.length;
   return {
     id: album.id,
     title: album.title,
@@ -982,6 +1003,11 @@ function mapHighlightMomentAlbumDetail(
       url: toAssetUrl(image),
       allowDownload: image.allowDownload === true,
     })),
+    imageCount: total,
+    totalCount: total,
+    page: typeof album.page === 'number' ? album.page : undefined,
+    pageSize: typeof album.pageSize === 'number' ? album.pageSize : undefined,
+    hasMore: album.hasMore === true,
   };
 }
 
@@ -996,13 +1022,7 @@ function mapEventNavItem(item: ActivitiesDto['items'][number]): CompanyEventNavI
   };
 }
 
-function getActivitiesDto(): Promise<ActivitiesDto> {
-  return withRequestCache('kb-life:activities:v8', 2 * 60_000, () =>
-    get<ActivitiesDto>(API_ENDPOINTS.kbLifeActivities),
-  );
-}
-
-export async function getCompanyActivities(): Promise<{
+export type CompanyActivitiesView = {
   live: boolean;
   items: CompanyEventNavItem[];
   outingsMeta: { title: string; subtitle: string };
@@ -1010,8 +1030,9 @@ export async function getCompanyActivities(): Promise<{
   outings: OutingActivityView[];
   health: HealthCheckupView | null;
   highlightMoments: HighlightMomentsView;
-}> {
-  const data = await getActivitiesDto();
+};
+
+function mapActivitiesDto(data: ActivitiesDto): CompanyActivitiesView {
   return {
     live: data.live === true,
     items: data.items.map(mapEventNavItem),
@@ -1033,17 +1054,69 @@ export async function getCompanyActivities(): Promise<{
   };
 }
 
+function getActivitiesDto(): Promise<ActivitiesDto> {
+  return withRequestCache('kb-life:activities-dto:v10', 2 * 60_000, () =>
+    get<ActivitiesDto>(API_ENDPOINTS.kbLifeActivities),
+  );
+}
+
+export function readPersistedCompanyActivities(): CompanyActivitiesView | null {
+  return readPersistedSnapshot<CompanyActivitiesView>(
+    TAB_CACHE_KEYS.kbLifeActivities,
+    TAB_CACHE_MAX_AGE_MS,
+  );
+}
+
+export async function getCompanyActivities(): Promise<CompanyActivitiesView> {
+  return withPersistedStaleWhileRevalidate(
+    TAB_CACHE_KEYS.kbLifeActivities,
+    TAB_CACHE_FRESH_MS,
+    TAB_CACHE_STALE_MS,
+    async () => mapActivitiesDto(await getActivitiesDto()),
+  );
+}
+
+/** 进入精彩瞬间前预拉列表；可同时预热封面缩略图。 */
+export function prefetchCompanyActivities(): void {
+  void getCompanyActivities()
+    .then((result) => {
+      const covers = result.highlightMoments.albums
+        .map((album) => album.coverImage)
+        .filter(Boolean);
+      if (covers.length) {
+        prefetchImageUrls(covers);
+      }
+    })
+    .catch(() => undefined);
+}
+
+export function prefetchHighlightMomentAlbum(albumId: string): void {
+  const id = albumId.trim();
+  if (!id) {
+    return;
+  }
+  void getHighlightMomentAlbum(id, { page: 1, pageSize: 12 }).catch(() => undefined);
+}
+
 export async function getHighlightMomentAlbum(
   albumId: string,
+  options?: { page?: number; pageSize?: number },
 ): Promise<HighlightMomentAlbumDetailView | null> {
   const id = albumId.trim();
   if (!id) {
     return null;
   }
+  const page = options?.page;
+  const pageSize = options?.pageSize;
+  const usePaging = typeof page === 'number' && typeof pageSize === 'number';
+  const cacheKey = usePaging
+    ? `kb-life:highlight-album:v11:${id}:p${page}:s${pageSize}`
+    : `kb-life:highlight-album:v11:${id}:all`;
   try {
-    const album = await withRequestCache(`kb-life:highlight-album:${id}`, 2 * 60_000, () =>
-      get<NonNullable<ActivitiesDto['highlightMoments']>['albums'][number]>(
+    const album = await withRequestCache(cacheKey, 2 * 60_000, () =>
+      get<HighlightAlbumDetailDto>(
         API_ENDPOINTS.kbLifeHighlightMomentAlbum(id),
+        usePaging ? { page, page_size: pageSize } : undefined,
       ),
     );
     return mapHighlightMomentAlbumDetail(album);
@@ -1053,7 +1126,5 @@ export async function getHighlightMomentAlbum(
       throw error;
     }
   }
-  const data = await getActivitiesDto();
-  const album = data.highlightMoments?.albums.find((item) => item.id === id);
-  return album ? mapHighlightMomentAlbumDetail(album) : null;
+  return null;
 }

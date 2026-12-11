@@ -6,6 +6,7 @@ import {
   getKbLifeEntries,
   getShuttle,
   getWetalkFeatured,
+  prefetchCompanyActivities,
   readPersistedKbLifeEntries,
   type CampusService,
   type LifeBanner,
@@ -141,6 +142,7 @@ Page({
 
   onLoad() {
     preDownloadSubpackage('kb-life');
+    prefetchCompanyActivities();
     bindIdentitySessionRefresh(this, () => {
       void this.loadEntries();
     });

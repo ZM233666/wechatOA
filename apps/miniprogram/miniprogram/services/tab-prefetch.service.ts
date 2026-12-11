@@ -1,5 +1,5 @@
 import { getHome } from './home.service';
-import { getKbLifeEntries } from './kb-life.service';
+import { getKbLifeEntries, prefetchCompanyActivities } from './kb-life.service';
 import { getServices } from './services.service';
 import { getWetalkFeatured } from './wetalk.service';
 
@@ -18,6 +18,7 @@ export function prefetchMainTabData(): Promise<void> {
         getKbLifeEntries().catch(() => undefined),
         getWetalkFeatured().catch(() => null),
       ]);
+      prefetchCompanyActivities();
     } catch {
       // ignore individual tab prefetch failures
     }

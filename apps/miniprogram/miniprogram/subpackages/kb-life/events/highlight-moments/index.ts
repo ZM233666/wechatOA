@@ -1,9 +1,13 @@
 import {
   getCompanyActivities,
+  prefetchHighlightMomentAlbum,
+  readPersistedCompanyActivities,
   type HighlightMomentAlbumSummaryView,
   type HighlightMomentsView,
 } from '../../../../services/kb-life.service';
 import { logPageLoadIssue } from '../../../../utils/friendly-page-error';
+import { saveHighlightAlbumWarm, toGridThumbUrl } from '../../../../utils/highlight-image';
+import { prefetchImageUrls } from '../../../../utils/image-display-cache';
 import { rejectNonEmployeeAccess } from '../../../../utils/identity-access';
 
 function stripPresignedVersion(url: string): string {
@@ -16,10 +20,13 @@ function stripPresignedVersion(url: string): string {
 function cleanSection(section: HighlightMomentsView): HighlightMomentsView {
   return {
     ...section,
-    albums: section.albums.map((album) => ({
-      ...album,
-      coverImage: stripPresignedVersion(album.coverImage),
-    })),
+    albums: section.albums.map((album) => {
+      const coverImage = stripPresignedVersion(album.coverImage);
+      return {
+        ...album,
+        coverImage: toGridThumbUrl(coverImage) || coverImage,
+      };
+    }),
   };
 }
 
@@ -138,6 +145,35 @@ function activeSlotInTicks(ticks: RailTick[], activeIndex: number): number {
   return found >= 0 ? found : 0;
 }
 
+function applySectionToPage(
+  page: WechatMiniprogram.Page.Instance<Record<string, unknown>, Record<string, unknown>>,
+  section: HighlightMomentsView,
+  measure: boolean,
+) {
+  const groups = buildYearGroups(section.albums);
+  const first = groups[0];
+  const railTicks = buildRailTicks(groups, 0);
+  page.setData(
+    {
+      section,
+      groups,
+      railTicks,
+      activeYear: first?.year || '',
+      activeIndex: 0,
+      activeSlot: activeSlotInTicks(railTicks, 0),
+      pointerFollow: false,
+      pageStatus: 'success',
+    },
+    () => {
+      if (measure) {
+        (page as unknown as { measureTimeline: () => void }).measureTimeline();
+      }
+      prefetchImageUrls(section.albums.map((album) => album.coverImage).filter(Boolean));
+      section.albums.slice(0, 2).forEach((album) => prefetchHighlightMomentAlbum(album.id));
+    },
+  );
+}
+
 Page({
   data: {
     pageStatus: 'loading' as 'loading' | 'success' | 'empty',
@@ -170,6 +206,10 @@ Page({
       return;
     }
     this.layoutRail();
+    const cached = readPersistedCompanyActivities();
+    if (cached?.highlightMoments?.albums?.length) {
+      applySectionToPage(this as never, cleanSection(cached.highlightMoments), false);
+    }
     void this.loadAlbums();
   },
 
@@ -220,22 +260,7 @@ Page({
     try {
       const result = await getCompanyActivities();
       const section = cleanSection(result.highlightMoments);
-      const groups = buildYearGroups(section.albums);
-      const first = groups[0];
-      const railTicks = buildRailTicks(groups, 0);
-      this.setData(
-        {
-          section,
-          groups,
-          railTicks,
-          activeYear: first?.year || '',
-          activeIndex: 0,
-          activeSlot: activeSlotInTicks(railTicks, 0),
-          pointerFollow: false,
-          pageStatus: 'success',
-        },
-        () => this.measureTimeline(),
-      );
+      applySectionToPage(this as never, section, true);
     } catch (error) {
       if (keepContent) {
         return;
@@ -362,7 +387,20 @@ Page({
     if (!id) {
       return;
     }
+    const album = this.data.groups
+      .flatMap((group) => group.albums)
+      .find((item) => item.id === id);
+    if (album) {
+      saveHighlightAlbumWarm({
+        id: album.id,
+        title: album.title,
+        subtitle: album.subtitle,
+        dateLabel: album.occurredOn || album.dateLabel,
+        coverImage: album.coverImage,
+      });
+    }
     this.navLocked = true;
+    prefetchHighlightMomentAlbum(id);
     wx.navigateTo({
       url: `/subpackages/kb-life/events/highlight-moments/album/index?id=${encodeURIComponent(id)}`,
       complete: () => {

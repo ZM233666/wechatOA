@@ -1,4 +1,3 @@
-<wxs src="../../../../utils/media-url.wxs" module="media" />
 <wxs src="./rail.wxs" module="rail" />
 <view class="page page--event-detail page--highlights">
   <nav-brand title="Highlights" show-back="{{true}}"></nav-brand>
@@ -34,7 +33,13 @@
                   catchtap="onAlbumTap"
                 >
                   <view class="history__dot"></view>
-                  <image class="highlight-album__cover" src="{{media.imageSrc(album.coverImage)}}" mode="aspectFill"></image>
+                  <image
+                    class="highlight-album__cover"
+                    src="{{album.coverImage}}"
+                    mode="aspectFill"
+                    webp="{{true}}"
+                    lazy-load="{{true}}"
+                  ></image>
                   <view class="highlight-album__meta">
                     <text class="highlight-album__title">{{album.title}}</text>
                     <text class="highlight-album__subtitle" wx:if="{{album.subtitle}}">{{album.subtitle}}</text>

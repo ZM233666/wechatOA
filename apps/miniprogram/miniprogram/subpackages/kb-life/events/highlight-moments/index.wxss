@@ -161,6 +161,7 @@
   height: 120rpx;
   border-radius: 12rpx;
   flex-shrink: 0;
+  background: #e5e7eb;
 }
 
 .highlight-album__meta {
