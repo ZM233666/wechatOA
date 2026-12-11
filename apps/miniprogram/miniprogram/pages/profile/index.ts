@@ -16,12 +16,13 @@ import { RequestError } from '../../types/api';
 import { fallbackImageUrl, formatDisplayDate } from '../../utils/format';
 import { PROFILE_OPEN_IDENTITY_BINDING_KEY } from '../../utils/identity-access';
 import { friendlyUnavailablePageData } from '../../utils/friendly-page-error';
+import { PRIVACY_NOTICE_DOC } from './privacy-notice.data';
 
 function isCompanyEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
-type SettingView = 'main' | 'identity-binding';
+type SettingView = 'main' | 'identity-binding' | 'privacy-notice';
 
 Page({
   data: {
@@ -45,6 +46,7 @@ Page({
     bindCodeSent: false,
     bindEmailError: '',
     privacyAgreed: false,
+    privacyNotice: PRIVACY_NOTICE_DOC,
     identityBound: false,
     boundIdentity: null as IdentityBindingRecord | null,
     boundAtDisplay: '',
@@ -163,6 +165,13 @@ Page({
   },
 
   onSettingBack() {
+    if (this.data.settingView === 'privacy-notice') {
+      this.setData({
+        settingView: 'identity-binding',
+        navTitle: '身份绑定',
+      });
+      return;
+    }
     const stored = getStoredIdentityBinding();
     this.setData({
       settingView: 'main',
@@ -184,6 +193,13 @@ Page({
         : {}),
     });
     void this.loadProfile();
+  },
+
+  onOpenPrivacyNotice() {
+    this.setData({
+      settingView: 'privacy-notice',
+      navTitle: '个人信息保护告知书',
+    });
   },
 
   onIdentityBindingTap() {
@@ -245,7 +261,7 @@ Page({
 
   async onSubmitBindEmail() {
     if (!this.data.privacyAgreed) {
-      this.setData({ bindEmailError: '请先阅读并同意《用户隐私保护指引》' });
+      this.setData({ bindEmailError: '请先阅读并同意《个人信息保护告知书》' });
       return;
     }
     const email = this.data.bindCompanyEmail.trim();

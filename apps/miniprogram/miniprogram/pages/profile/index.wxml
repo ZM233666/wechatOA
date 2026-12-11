@@ -51,12 +51,13 @@
         <text class="bind-panel__title">输入登记邮箱</text>
         <text class="bind-panel__subtitle">Enter your registered email to verify identity</text>
         <view class="privacy-notice">
-          <text class="privacy-notice__title">用户隐私保护指引</text>
-          <text class="privacy-notice__body">为完成企业身份绑定，我们会收集你填写的登记邮箱，并向该邮箱发送验证码。验证通过后，页面将展示企业档案中的姓名与部门，用于确认身份并开放相应功能。这些信息只用于身份核验和权限控制。</text>
+          <text class="privacy-notice__title">个人信息保护告知书</text>
+          <text class="privacy-notice__body">绑定企业身份前，请阅读公司《KB Life微信小程序个人信息保护告知书》。我们会在必要范围内处理登记邮箱及身份验证信息，用于身份核验与权限控制。</text>
+          <text class="privacy-notice__link tap-feedback" catchtap="onOpenPrivacyNotice">查看全文 ›</text>
         </view>
         <view class="privacy-notice__agree tap-feedback" bindtap="onTogglePrivacyAgree">
           <view class="privacy-notice__check {{privacyAgreed ? 'privacy-notice__check--on' : ''}}">{{privacyAgreed ? '✓' : ''}}</view>
-          <text class="privacy-notice__agree-text">我已阅读并同意《用户隐私保护指引》</text>
+          <text class="privacy-notice__agree-text">我已阅读并同意《KB Life微信小程序个人信息保护告知书》</text>
         </view>
         <input
           class="bind-panel__input {{bindCodeSent ? 'bind-panel__input--locked' : ''}} {{bindEmailError && !bindCodeSent ? 'bind-panel__input--error' : ''}}"
@@ -125,6 +126,22 @@
           <text class="identity-bound__value">{{boundAtDisplay}}</text>
         </view>
       </view>
+    </view>
+  </view>
+
+  <view wx:elif="{{settingView === 'privacy-notice'}}" class="privacy-doc">
+    <view class="privacy-doc__card">
+      <text class="privacy-doc__title">{{privacyNotice.title}}</text>
+      <text class="privacy-doc__version">{{privacyNotice.version}}</text>
+      <block wx:for="{{privacyNotice.blocks}}" wx:key="index">
+        <text wx:if="{{item.type === 'h'}}" class="privacy-doc__heading">{{item.text}}</text>
+        <text wx:elif="{{item.type === 'p'}}" class="privacy-doc__paragraph">{{item.text}}</text>
+        <text wx:elif="{{item.type === 'li'}}" class="privacy-doc__list-item">· {{item.text}}</text>
+        <view wx:elif="{{item.type === 'table-row'}}" class="privacy-doc__row">
+          <text class="privacy-doc__row-title">{{item.text}}</text>
+          <text class="privacy-doc__row-meta">{{item.meta}}</text>
+        </view>
+      </block>
     </view>
   </view>
 </view>

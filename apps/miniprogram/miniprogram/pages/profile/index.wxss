@@ -199,6 +199,15 @@ page {
   line-height: 1.55;
 }
 
+.privacy-notice__link {
+  display: inline-block;
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #003b70;
+  line-height: 1.4;
+}
+
 .privacy-notice__agree {
   display: flex;
   flex-direction: row;
@@ -394,4 +403,83 @@ page {
   color: #111827;
   line-height: 1.4;
   word-break: break-word;
+}
+
+.privacy-doc {
+  padding: 24rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.privacy-doc__card {
+  background: #ffffff;
+  border-radius: 24rpx;
+  padding: 32rpx 28rpx 40rpx;
+  box-shadow: 0 4rpx 16rpx rgba(3, 62, 112, 0.05);
+}
+
+.privacy-doc__title {
+  display: block;
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #003b70;
+  line-height: 1.4;
+}
+
+.privacy-doc__version {
+  display: block;
+  margin-top: 12rpx;
+  margin-bottom: 28rpx;
+  font-size: 24rpx;
+  color: #6b7280;
+  line-height: 1.45;
+}
+
+.privacy-doc__heading {
+  display: block;
+  margin-top: 28rpx;
+  margin-bottom: 12rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.45;
+}
+
+.privacy-doc__paragraph {
+  display: block;
+  margin-bottom: 14rpx;
+  font-size: 26rpx;
+  color: #374151;
+  line-height: 1.65;
+}
+
+.privacy-doc__list-item {
+  display: block;
+  margin-bottom: 10rpx;
+  padding-left: 8rpx;
+  font-size: 26rpx;
+  color: #374151;
+  line-height: 1.6;
+}
+
+.privacy-doc__row {
+  margin-bottom: 16rpx;
+  padding: 16rpx 18rpx;
+  background: #f4f7fa;
+  border-radius: 12rpx;
+}
+
+.privacy-doc__row-title {
+  display: block;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #003b70;
+  line-height: 1.4;
+}
+
+.privacy-doc__row-meta {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #4b5563;
+  line-height: 1.55;
 }

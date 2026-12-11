@@ -63,7 +63,8 @@
         src="{{page.protectedImage ? protectedImagePath : page.coverImage}}"
         mode="aspectFit"
         height-mode="fill"
-        show-menu="{{true}}"
+        catch-move="{{catchMove}}"
+        show-menu="{{false}}"
         reset-key="{{page.id}}"
         bind:zoomchange="onZoomChange"
       ></pinch-image>

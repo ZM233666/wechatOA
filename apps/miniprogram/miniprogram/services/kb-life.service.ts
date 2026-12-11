@@ -528,12 +528,16 @@ export async function getCampusMapAsReport(location: string): Promise<InsightRep
 
 export async function getHolidayCalendar(
   location: string = getStoredCampusLocation(),
+  year?: number,
 ): Promise<{
   year: number;
   location: string;
   marks: Record<string, { name: string; type: 'holiday' | 'workday' }>;
 }> {
-  return campusGet(API_ENDPOINTS.kbLifeHolidayCalendar, { location });
+  return campusGet(API_ENDPOINTS.kbLifeHolidayCalendar, {
+    location,
+    year,
+  });
 }
 
 export interface EmployeeHandbookView {
@@ -845,6 +849,8 @@ export interface HighlightMomentAlbumSummaryView {
   title: string;
   subtitle: string;
   dateLabel: string;
+  occurredOn: string;
+  publishedAt: string;
   coverImage: string;
   imageCount: number;
 }
@@ -915,10 +921,30 @@ interface ActivitiesDto {
       subtitle: string;
       content: string;
       dateLabel?: string;
+      occurred_on?: string;
+      occurredOn?: string;
+      publishedAt?: string;
+      published_at?: string;
       coverImage: ImageResource;
       images: Array<ImageResource & { allowDownload: boolean }>;
     }>;
   } | null;
+}
+
+function normalizeOccurredOn(value: string | undefined): string {
+  const text = (value || '').trim();
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : '';
+}
+
+function normalizePublishedAt(value: string | undefined): string {
+  const text = (value || '').trim();
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (!match) {
+    return '';
+  }
+  const time = match[4] ? `${match[4]}:${match[5]}:${match[6] || '00'}` : '00:00:00';
+  return `${match[1]}-${match[2]}-${match[3]}T${time}`;
 }
 
 function mapHighlightMomentsSection(
@@ -934,6 +960,8 @@ function mapHighlightMomentsSection(
       title: album.title,
       subtitle: album.subtitle,
       dateLabel: album.dateLabel ?? '',
+      occurredOn: normalizeOccurredOn(album.occurred_on || album.occurredOn || ''),
+      publishedAt: normalizePublishedAt(album.publishedAt || album.published_at || ''),
       coverImage: toAssetUrl(album.coverImage),
       imageCount: album.images.length,
     })),
@@ -969,7 +997,7 @@ function mapEventNavItem(item: ActivitiesDto['items'][number]): CompanyEventNavI
 }
 
 function getActivitiesDto(): Promise<ActivitiesDto> {
-  return withRequestCache('kb-life:activities:v7', 2 * 60_000, () =>
+  return withRequestCache('kb-life:activities:v8', 2 * 60_000, () =>
     get<ActivitiesDto>(API_ENDPOINTS.kbLifeActivities),
   );
 }

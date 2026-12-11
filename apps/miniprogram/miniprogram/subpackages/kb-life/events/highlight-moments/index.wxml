@@ -39,7 +39,7 @@
                     <text class="highlight-album__title">{{album.title}}</text>
                     <text class="highlight-album__subtitle" wx:if="{{album.subtitle}}">{{album.subtitle}}</text>
                     <text class="highlight-album__info">
-                      {{album.dateLabel ? album.dateLabel + ' · ' : ''}}{{album.imageCount}} 张
+                      {{(album.occurredOn || album.publishedAt.slice(0, 10) || album.dateLabel) ? (album.occurredOn || album.publishedAt.slice(0, 10) || album.dateLabel) + ' · ' : ''}}{{album.imageCount}} 张
                     </text>
                   </view>
                   <text class="highlight-album__arrow">›</text>
@@ -58,13 +58,15 @@
           >
             <view
               class="history__tick"
-              wx:for="{{groups}}"
-              wx:for-index="tickIndex"
+              wx:for="{{railTicks}}"
               wx:key="year"
               style="top: {{item.tickPercent}}%;"
             >
-              <text class="history__tick-year {{rail.yearClass(tickIndex, activeIndex, pointerFollow)}}">{{item.year}}</text>
-              <view class="history__tick-line" style="{{rail.lineStyle(tickIndex, groups.length, activeIndex, pointerFollow)}}"></view>
+              <text class="history__tick-year {{rail.yearClass(item.slot, activeSlot, pointerFollow)}}">{{item.year}}</text>
+              <view
+                class="history__tick-line {{item.groupIndex === activeIndex ? 'history__tick-line--active' : ''}}"
+                style="{{rail.lineStyle(item.slot, railTicks.length, activeSlot, pointerFollow, groups.length)}}"
+              ></view>
             </view>
           </view>
         </view>

@@ -44,6 +44,10 @@ Page({
     emptyTitle: '',
     emptyDesc: '',
     errorText: '',
+    viewerShow: false,
+    viewerUrls: [] as string[],
+    viewerSaves: [] as boolean[],
+    viewerStart: 0,
     album: {
       id: '',
       title: '',
@@ -108,11 +112,17 @@ Page({
     }
     const images = this.data.album.images;
     const urls = uniqueImageUrls(images.map((item) => item.url));
-    const current = images.find((item) => item.url === url);
-    wx.previewImage({
-      current: urls.includes(url) ? url : urls[0] || url,
-      urls: urls.length ? urls : [url],
-      showmenu: Boolean(current?.allowDownload),
+    const viewerUrls = urls.length ? urls : [url];
+    const start = viewerUrls.indexOf(url);
+    this.setData({
+      viewerShow: true,
+      viewerUrls,
+      viewerSaves: viewerUrls.map((itemUrl) => Boolean(images.find((item) => item.url === itemUrl)?.allowDownload)),
+      viewerStart: start >= 0 ? start : 0,
     });
+  },
+
+  onViewerClose() {
+    this.setData({ viewerShow: false });
   },
 });

@@ -38,6 +38,7 @@ function touchStart(event, ownerInstance) {
   var touches = event.touches || []
   if (touches.length > 1) {
     state.pinching = true
+    state.skipFlip = true
     state.active = false
     state.dragging = false
     return
@@ -105,6 +106,13 @@ function touchMove(event, ownerInstance) {
 
 function touchEnd(event, ownerInstance) {
   var state = ownerInstance.getState()
+  if (state.skipFlip) {
+    state.skipFlip = false
+    state.pinching = false
+    state.active = false
+    state.dragging = false
+    return
+  }
   if (state.pinching && (!event.touches || event.touches.length < 2)) {
     state.pinching = false
   }
@@ -113,6 +121,7 @@ function touchEnd(event, ownerInstance) {
 
   var touch = event.changedTouches[0]
   var dx = touch ? touch.clientX - state.startX : 0
+  var dy = touch ? touch.clientY - state.startY : 0
   var elapsed = Math.max(Date.now() - (state.startTime || Date.now()), 1)
   var velocity = dx / elapsed
   var progress = state.progress || 0
@@ -120,8 +129,15 @@ function touchEnd(event, ownerInstance) {
   var origin = 'left center'
 
   if (!state.dragging) {
-    state.active = false
-    return
+    if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy)) {
+      state.dragging = true
+      state.direction = direction
+      state.progress = clamp(Math.abs(dx) / 190, 0, 1)
+      progress = state.progress
+    } else {
+      state.active = false
+      return
+    }
   }
 
   var shouldFlip =

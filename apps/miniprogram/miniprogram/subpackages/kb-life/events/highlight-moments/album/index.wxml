@@ -47,4 +47,11 @@
     </view>
   </view>
   <app-tab-bar></app-tab-bar>
+  <image-viewer
+    wx:if="{{viewerShow}}"
+    urls="{{viewerUrls}}"
+    saves="{{viewerSaves}}"
+    start-index="{{viewerStart}}"
+    bind:close="onViewerClose"
+  ></image-viewer>
 </view>

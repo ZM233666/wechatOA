@@ -4,6 +4,7 @@ Component({
   properties: {
     page: { type: Object, value: {} },
     isMapMode: { type: Boolean, value: false },
+    catchMove: { type: Boolean, value: false },
   },
   data: { protectedImagePath: '', imageLoading: false, imageError: '' },
   observers: {

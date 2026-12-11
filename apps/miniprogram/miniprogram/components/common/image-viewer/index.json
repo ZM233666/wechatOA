@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "pinch-image": "/components/common/pinch-image/index"
+  }
+}

@@ -1,3 +1,6 @@
+var TAP_SLOP = 36
+var ZOOM_IN = 2
+
 function clamp(value, min, max) {
   if (value < min) return min
   if (value > max) return max
@@ -10,11 +13,28 @@ function distance(a, b) {
   return Math.sqrt(dx * dx + dy * dy)
 }
 
-function apply(instance, scale, x, y) {
+function limits(state, scale) {
+  var extra = scale - 1
+  if (extra < 0) extra = 0
+  var halfW = state.viewW ? state.viewW / 2 : 240
+  var halfH = state.viewH ? state.viewH / 2 : 240
+  return { x: extra * halfW, y: extra * halfH }
+}
+
+function place(state, scale, x, y) {
+  var lim = limits(state, scale)
+  return {
+    x: clamp(x, -lim.x, lim.x),
+    y: clamp(y, -lim.y, lim.y),
+  }
+}
+
+function apply(instance, scale, x, y, animate) {
   if (!instance) return
   instance.setStyle({
     transform: 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')',
     'transform-origin': 'center center',
+    transition: animate ? 'transform 0.22s ease-out' : 'none',
   })
 }
 
@@ -24,17 +44,64 @@ function emitZoom(ownerInstance, state, zoomed) {
   ownerInstance.callMethod('onZoomed', { zoomed: zoomed })
 }
 
+function ensureRect(instance, state) {
+  if (!instance || !instance.getBoundingClientRect || state.rectPending || state.viewW) return
+  state.rectPending = true
+  instance.getBoundingClientRect(function (rect) {
+    state.rectPending = false
+    if (!rect || !rect.width) return
+    state.viewW = rect.width
+    state.viewH = rect.height
+    state.rectLeft = rect.left
+    state.rectTop = rect.top
+  })
+}
+
+function centerOf(state) {
+  return {
+    x: (state.rectLeft || 0) + (state.viewW || 0) / 2,
+    y: (state.rectTop || 0) + (state.viewH || 0) / 2,
+  }
+}
+
+function zoomTo(instance, ownerInstance, state, scale, clientX, clientY) {
+  var x = 0
+  var y = 0
+  if (scale > 1 && state.viewW) {
+    var center = centerOf(state)
+    var next = place(state, scale, -(clientX - center.x) * (scale - 1), -(clientY - center.y) * (scale - 1))
+    x = next.x
+    y = next.y
+  }
+  state.scale = scale
+  state.x = x
+  state.y = y
+  apply(instance, scale, x, y, true)
+  emitZoom(ownerInstance, state, scale > 1.02)
+}
+
 function touchStart(event, ownerInstance) {
   var state = ownerInstance.getState()
   var touches = event.touches || []
+  ensureRect(event.instance, state)
   if (touches.length >= 2) {
     state.pinching = true
     state.panning = false
+    state.moved = true
     state.startDist = distance(touches[0], touches[1]) || 1
     state.startScale = state.scale || 1
+    state.startX = state.x || 0
+    state.startY = state.y || 0
+    state.focalX = (touches[0].clientX + touches[1].clientX) / 2
+    state.focalY = (touches[0].clientY + touches[1].clientY) / 2
     return
   }
-  if (touches.length === 1 && (state.scale || 1) > 1.02) {
+  if (touches.length !== 1) return
+  state.blockTap = false
+  state.downX = touches[0].clientX
+  state.downY = touches[0].clientY
+  state.moved = false
+  if ((state.scale || 1) > 1.02) {
     state.panning = true
     state.startX = touches[0].clientX
     state.startY = touches[0].clientY
@@ -46,31 +113,50 @@ function touchStart(event, ownerInstance) {
 function touchMove(event, ownerInstance) {
   var state = ownerInstance.getState()
   var touches = event.touches || []
+  if (touches.length === 1) {
+    var adx = Math.abs(touches[0].clientX - (state.downX || 0))
+    var ady = Math.abs(touches[0].clientY - (state.downY || 0))
+    if (adx > TAP_SLOP || ady > TAP_SLOP) state.moved = true
+  }
   if (touches.length >= 2 && state.pinching) {
     var dist = distance(touches[0], touches[1]) || 1
     var scale = clamp((state.startScale || 1) * (dist / (state.startDist || 1)), 1, 4)
-    var limit = (scale - 1) * 240
-    var x = clamp(state.x || 0, -limit, limit)
-    var y = clamp(state.y || 0, -limit, limit)
+    var x = 0
+    var y = 0
     if (scale <= 1.02) {
       scale = 1
-      x = 0
-      y = 0
+    } else if (state.viewW) {
+      var center = centerOf(state)
+      var startScale = state.startScale || 1
+      var mx = (touches[0].clientX + touches[1].clientX) / 2 - center.x
+      var my = (touches[0].clientY + touches[1].clientY) / 2 - center.y
+      var contentX = (state.focalX - center.x - (state.startX || 0)) / startScale
+      var contentY = (state.focalY - center.y - (state.startY || 0)) / startScale
+      var next = place(state, scale, mx - contentX * scale, my - contentY * scale)
+      x = next.x
+      y = next.y
+    } else {
+      var fallback = (scale - 1) * 240
+      x = clamp(state.x || 0, -fallback, fallback)
+      y = clamp(state.y || 0, -fallback, fallback)
     }
     state.scale = scale
     state.x = x
     state.y = y
-    apply(event.instance, scale, x, y)
+    apply(event.instance, scale, x, y, false)
     emitZoom(ownerInstance, state, scale > 1.02)
     return
   }
   if (state.panning && touches.length === 1 && (state.scale || 1) > 1.02) {
-    var limit = ((state.scale || 1) - 1) * 240
-    var x = clamp(state.originX + touches[0].clientX - state.startX, -limit, limit)
-    var y = clamp(state.originY + touches[0].clientY - state.startY, -limit, limit)
-    state.x = x
-    state.y = y
-    apply(event.instance, state.scale || 1, x, y)
+    var moved = place(
+      state,
+      state.scale || 1,
+      (state.originX || 0) + touches[0].clientX - state.startX,
+      (state.originY || 0) + touches[0].clientY - state.startY
+    )
+    state.x = moved.x
+    state.y = moved.y
+    apply(event.instance, state.scale || 1, moved.x, moved.y, false)
   }
 }
 
@@ -78,15 +164,24 @@ function touchEnd(event, ownerInstance) {
   var state = ownerInstance.getState()
   var touches = event.touches || []
   if (touches.length >= 2) return
+  var wasPinch = state.pinching
+  if (wasPinch) state.blockTap = true
   state.pinching = false
   state.panning = false
-  if ((state.scale || 1) <= 1.02) {
+  if ((state.scale || 1) <= 1.02 && !state.blockTap) {
     state.scale = 1
     state.x = 0
     state.y = 0
-    apply(event.instance, 1, 0, 0)
+    apply(event.instance, 1, 0, 0, false)
     emitZoom(ownerInstance, state, false)
   }
+  if (!wasPinch && !state.moved && !state.blockTap) {
+    var changed = (event.changedTouches || [])[0]
+    var x = changed ? changed.clientX : state.downX
+    var y = changed ? changed.clientY : state.downY
+    if (x || y) ownerInstance.callMethod('onFingerUp', { x: x, y: y })
+  }
+  if (touches.length === 0) state.blockTap = false
 }
 
 function sync(newValue, oldValue, ownerInstance, instance) {
@@ -99,8 +194,29 @@ function sync(newValue, oldValue, ownerInstance, instance) {
     state.y = 0
     state.pinching = false
     state.panning = false
-    apply(instance, 1, 0, 0)
+    state.moved = false
+    state.lastTap = 0
+    apply(instance, 1, 0, 0, false)
     emitZoom(ownerInstance, state, false)
+  }
+  if (newValue.zoomId && newValue.zoomId !== state.zoomId) {
+    state.zoomId = newValue.zoomId
+    var nextScale = (state.scale || 1) > 1.02 ? 1 : ZOOM_IN
+    var tapX = newValue.zoomX || 0
+    var tapY = newValue.zoomY || 0
+    if (!state.viewW && instance.getBoundingClientRect) {
+      instance.getBoundingClientRect(function (rect) {
+        if (rect && rect.width) {
+          state.viewW = rect.width
+          state.viewH = rect.height
+          state.rectLeft = rect.left
+          state.rectTop = rect.top
+        }
+        zoomTo(instance, ownerInstance, state, nextScale, tapX, tapY)
+      })
+      return
+    }
+    zoomTo(instance, ownerInstance, state, nextScale, tapX, tapY)
   }
 }
 

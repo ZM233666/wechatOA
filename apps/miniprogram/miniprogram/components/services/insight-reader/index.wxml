@@ -41,7 +41,7 @@
           <view class="book-shell__edge book-shell__edge--right"></view>
 
           <view class="book-leaf book-leaf--under">
-            <reader-page page="{{underPage}}"></reader-page>
+            <reader-page page="{{underPage}}" catch-move="{{true}}"></reader-page>
             <view
               class="book-leaf__shade {{flipDirection ? 'book-leaf__shade--on' : ''}} {{flipDirection === 'prev' ? 'book-leaf__shade--prev' : ''}}"
             ></view>
@@ -59,7 +59,7 @@
           >
             <view class="book-leaf__hinge">
               <view class="book-leaf__face book-leaf__face--front">
-                <reader-page page="{{flipLeafPage || currentPage}}" bind:zoomchange="onPageZoom"></reader-page>
+                <reader-page page="{{flipLeafPage || currentPage}}" catch-move="{{true}}" bind:zoomchange="onPageZoom"></reader-page>
                 <view class="book-leaf__curl"></view>
                 <view class="book-leaf__sheen"></view>
               </view>

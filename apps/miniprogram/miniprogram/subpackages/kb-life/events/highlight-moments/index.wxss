@@ -79,6 +79,21 @@
   right: 8rpx;
   width: 120rpx;
   z-index: 30;
+  /* 顶部/底部自然淡出，配合刻度自身透明度 */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.08),
+    rgba(0, 0, 0, 1) 18%,
+    rgba(0, 0, 0, 1) 82%,
+    rgba(0, 0, 0, 0.08)
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.08),
+    rgba(0, 0, 0, 1) 18%,
+    rgba(0, 0, 0, 1) 82%,
+    rgba(0, 0, 0, 0.08)
+  );
 }
 
 .history__tick {
@@ -95,8 +110,12 @@
 .history__tick-line {
   height: 4rpx;
   border-radius: 2rpx;
-  background: #003b70;
+  background: #d1d5db;
   transition: width 160ms ease, opacity 160ms ease, background 160ms ease;
+}
+
+.history__tick-line--active {
+  background: #003b70;
 }
 
 .history__tick-year {

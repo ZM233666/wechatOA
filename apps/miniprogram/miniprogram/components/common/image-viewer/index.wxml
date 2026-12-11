@@ -1,0 +1,42 @@
+<view class="image-viewer">
+  <view
+    class="image-viewer__stage"
+    bindtouchstart="onTouchStart"
+    bindtouchend="onTouchEnd"
+    bindtouchcancel="onTouchEnd"
+  >
+    <pinch-image
+      wx:if="{{ready && urls.length}}"
+      src="{{urls[index]}}"
+      mode="aspectFit"
+      height-mode="fill"
+      catch-move="{{true}}"
+      show-menu="{{allowSave}}"
+      reset-key="{{index}}"
+      zoom-id="{{zoomCue.id}}"
+      zoom-x="{{zoomCue.x}}"
+      zoom-y="{{zoomCue.y}}"
+      bind:zoomchange="onZoom"
+      bind:fingerup="onFingerUp"
+    ></pinch-image>
+  </view>
+
+  <view class="image-viewer__mark">
+    <view
+      wx:for="{{rows}}"
+      wx:key="*this"
+      class="image-viewer__mark-row"
+      style="top: {{item}}%;"
+    >
+      <text class="image-viewer__mark-text">{{label}}</text>
+      <text class="image-viewer__mark-text">{{label}}</text>
+    </view>
+  </view>
+
+  <view class="image-viewer__bar {{chrome ? '' : 'image-viewer__bar--hidden'}}" style="top: {{barTop}}px; height: {{barHeight}}px;">
+    <view class="image-viewer__back" catchtap="onClose">
+      <text class="image-viewer__back-icon">‹</text>
+    </view>
+    <text class="image-viewer__count">{{index + 1}}/{{urls.length}}</text>
+  </view>
+</view>

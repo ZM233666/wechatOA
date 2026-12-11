@@ -1,6 +1,25 @@
 <wxs module="pinch" src="./pinch.wxs"></wxs>
 <view class="pinch-image pinch-image--{{heightMode === 'fill' ? 'fill' : 'auto'}}">
   <view
+    wx:if="{{catchMove}}"
+    class="pinch-image__target"
+    data-zoom="{{zoomState}}"
+    change:data-zoom="{{pinch.sync}}"
+    bindtouchstart="{{pinch.touchStart}}"
+    catchtouchmove="{{pinch.touchMove}}"
+    bindtouchend="{{pinch.touchEnd}}"
+    bindtouchcancel="{{pinch.touchEnd}}"
+  >
+    <image
+      class="pinch-image__img"
+      src="{{src}}"
+      mode="{{mode}}"
+      show-menu-by-longpress="{{showMenu}}"
+      binderror="onError"
+    ></image>
+  </view>
+  <view
+    wx:else
     class="pinch-image__target"
     data-zoom="{{zoomState}}"
     change:data-zoom="{{pinch.sync}}"

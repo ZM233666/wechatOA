@@ -186,6 +186,12 @@ export interface HighlightMomentsAlbum {
   content: string;
   /** 发布日期展示文案，如 `2025-12` */
   dateLabel?: string;
+  /** 活动发生日期，相册时间线优先按此排序，如 `2025-12-18` */
+  occurred_on?: string;
+  occurredOn?: string;
+  /** 没有 occurred_on 时，按发布时间排序与归年 */
+  publishedAt?: string;
+  published_at?: string;
   coverImage: ImageResource;
   images: HighlightMomentsAlbumImage[];
 }

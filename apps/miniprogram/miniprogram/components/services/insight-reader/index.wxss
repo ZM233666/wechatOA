@@ -397,7 +397,9 @@
 .book-leaf__face--front {
   background: #ffffff;
   z-index: 2;
-  pointer-events: none;
+  pointer-events: auto;
+  transform-style: flat;
+  -webkit-transform-style: flat;
 }
 
 .book-leaf__face--back {

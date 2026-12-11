@@ -32,28 +32,53 @@ interface TimelineAlbum extends HighlightMomentAlbumSummaryView {
 interface YearGroup {
   year: string;
   shortYear: string;
-  tickPercent: number;
   albums: TimelineAlbum[];
 }
 
-function parseAlbumDate(dateLabel: string): { year: string; monthText: string; sortKey: string } {
+interface RailTick {
+  year: string;
+  groupIndex: number;
+  slot: number;
+  tickPercent: number;
+}
+
+const MAX_RAIL_TICKS = 10;
+/** 按最多 10 格铺满刻度区时的固定间距，年份少时也不拉开。 */
+const RAIL_TICK_STEP = 100 / (MAX_RAIL_TICKS - 1);
+
+function parseAlbumDate(
+  occurredOn: string,
+  publishedAt: string,
+  dateLabel: string,
+): { year: string; monthText: string; sortKey: string } {
+  const dated = (occurredOn.trim() || publishedAt.trim()).match(
+    /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2}))?/,
+  );
+  if (dated) {
+    const time = dated[4] ? `${dated[4]}:${dated[5]}:${dated[6]}` : '00:00:00';
+    return {
+      year: dated[1],
+      monthText: `${Number(dated[2])}月`,
+      sortKey: `${dated[1]}-${dated[2]}-${dated[3]}T${time}`,
+    };
+  }
   const label = dateLabel.trim();
   const match = label.match(/(\d{4})(?:\s*[-/.年]\s*(\d{1,2}))?/);
   if (!match) {
-    return { year: '其他', monthText: '', sortKey: `0000-00-${label}` };
+    return { year: '其他', monthText: '', sortKey: `0000-00-00T00:00:00-${label}` };
   }
-  const month = match[2] ? match[2].padStart(2, '0') : '';
+  const month = match[2] ? match[2].padStart(2, '0') : '00';
   return {
     year: match[1],
-    monthText: month ? `${Number(month)}月` : '',
-    sortKey: `${match[1]}-${month || '00'}-${label}`,
+    monthText: month === '00' ? '' : `${Number(month)}月`,
+    sortKey: `${match[1]}-${month}-00T00:00:00`,
   };
 }
 
 function buildYearGroups(albums: HighlightMomentAlbumSummaryView[]): YearGroup[] {
   const sorted = albums
     .map((album) => {
-      const parsed = parseAlbumDate(album.dateLabel);
+      const parsed = parseAlbumDate(album.occurredOn, album.publishedAt, album.dateLabel);
       return { ...album, monthText: '', sortKey: parsed.sortKey, parsed };
     })
     .sort((a, b) => (a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0));
@@ -63,7 +88,7 @@ function buildYearGroups(albums: HighlightMomentAlbumSummaryView[]): YearGroup[]
     const year = album.parsed.year;
     let group = groups.find((item) => item.year === year);
     if (!group) {
-      group = { year, shortYear: year, tickPercent: 0, albums: [] };
+      group = { year, shortYear: year, albums: [] };
       groups.push(group);
     }
     const previous = group.albums[group.albums.length - 1];
@@ -80,12 +105,37 @@ function buildYearGroups(albums: HighlightMomentAlbumSummaryView[]): YearGroup[]
   const dated = groups
     .filter((group) => group.year !== '其他')
     .sort((a, b) => Number(b.year) - Number(a.year));
-  const ordered = dated.concat(unknown);
-  const last = Math.max(ordered.length - 1, 1);
-  return ordered.map((group, index) => ({
-    ...group,
-    tickPercent: ordered.length === 1 ? 50 : 12 + (index / last) * 76,
+  return dated.concat(unknown);
+}
+
+function buildRailTicks(groups: YearGroup[], activeIndex: number): RailTick[] {
+  const total = groups.length;
+  if (!total) {
+    return [];
+  }
+  const safeActive = Math.min(Math.max(activeIndex, 0), total - 1);
+  let start = 0;
+  if (total > MAX_RAIL_TICKS) {
+    start = Math.min(
+      Math.max(safeActive - Math.floor(MAX_RAIL_TICKS / 2), 0),
+      total - MAX_RAIL_TICKS,
+    );
+  }
+  const end = Math.min(start + MAX_RAIL_TICKS, total);
+  const visible = end - start;
+  const blockHeight = Math.max(visible - 1, 0) * RAIL_TICK_STEP;
+  const origin = total > MAX_RAIL_TICKS ? 0 : (100 - blockHeight) / 2;
+  return groups.slice(start, end).map((group, slot) => ({
+    year: group.year,
+    groupIndex: start + slot,
+    slot,
+    tickPercent: origin + slot * RAIL_TICK_STEP,
   }));
+}
+
+function activeSlotInTicks(ticks: RailTick[], activeIndex: number): number {
+  const found = ticks.findIndex((tick) => tick.groupIndex === activeIndex);
+  return found >= 0 ? found : 0;
 }
 
 Page({
@@ -99,9 +149,10 @@ Page({
       albums: [] as HighlightMomentAlbumSummaryView[],
     },
     groups: [] as YearGroup[],
+    railTicks: [] as RailTick[],
     activeYear: '',
     activeIndex: 0,
-    pointerPercent: 50,
+    activeSlot: 0,
     pointerFollow: false,
     railTop: 88,
     railHeight: 360,
@@ -171,13 +222,15 @@ Page({
       const section = cleanSection(result.highlightMoments);
       const groups = buildYearGroups(section.albums);
       const first = groups[0];
+      const railTicks = buildRailTicks(groups, 0);
       this.setData(
         {
           section,
           groups,
+          railTicks,
           activeYear: first?.year || '',
           activeIndex: 0,
-          pointerPercent: first?.tickPercent ?? 50,
+          activeSlot: activeSlotInTicks(railTicks, 0),
           pointerFollow: false,
           pageStatus: 'success',
         },
@@ -215,8 +268,23 @@ Page({
       });
   },
 
+  syncRailToIndex(index: number, extra: Record<string, unknown> = {}) {
+    const group = this.data.groups[index];
+    if (!group) {
+      return;
+    }
+    const railTicks = buildRailTicks(this.data.groups, index);
+    this.setData({
+      ...extra,
+      activeIndex: index,
+      activeYear: group.year,
+      railTicks,
+      activeSlot: activeSlotInTicks(railTicks, index),
+    });
+  },
+
   onPageScroll(event: WechatMiniprogram.Page.IPageScrollOption) {
-    if (this.scrubbing || this.sectionTops.length < 2) {
+    if (this.scrubbing || this.sectionTops.length < 1) {
       return;
     }
     const marker = event.scrollTop + this.data.railTop + 12;
@@ -229,15 +297,7 @@ Page({
     if (index === this.data.activeIndex) {
       return;
     }
-    const group = this.data.groups[index];
-    if (!group) {
-      return;
-    }
-    this.setData({
-      activeIndex: index,
-      activeYear: group.year,
-      pointerPercent: group.tickPercent,
-    });
+    this.syncRailToIndex(index);
   },
 
   onRailStart() {
@@ -249,35 +309,34 @@ Page({
   onRailMove(event: WechatMiniprogram.TouchEvent) {
     const touch = event.touches[0];
     const rail = this.railRect;
-    if (!touch || !rail || !this.data.groups.length) {
+    const ticks = this.data.railTicks;
+    if (!touch || !rail || !ticks.length) {
       return;
     }
-    const pad = rail.height * 0.12;
-    const ratio = Math.min(Math.max((touch.clientY - rail.top - pad) / (rail.height - pad * 2), 0), 1);
-    const last = this.data.groups.length - 1;
-    const index = Math.round(ratio * last);
-    const group = this.data.groups[index];
+    let nearest = ticks[0];
+    let best = Number.POSITIVE_INFINITY;
+    ticks.forEach((tick) => {
+      const y = rail.top + (tick.tickPercent / 100) * rail.height;
+      const dist = Math.abs(touch.clientY - y);
+      if (dist < best) {
+        best = dist;
+        nearest = tick;
+      }
+    });
+    if (nearest.groupIndex === this.data.activeIndex) {
+      this.setData({ pointerFollow: true });
+      return;
+    }
+    const group = this.data.groups[nearest.groupIndex];
     if (!group) {
       return;
     }
-    const next: { pointerPercent: number; pointerFollow: boolean; activeYear?: string; activeIndex?: number } = {
-      pointerPercent: ratio * 100,
-      pointerFollow: true,
-    };
-    if (index !== this.data.activeIndex) {
-      next.activeIndex = index;
-      next.activeYear = group.year;
-      this.scrollToYear(group.year);
-    }
-    this.setData(next);
+    this.syncRailToIndex(nearest.groupIndex, { pointerFollow: true });
+    this.scrollToYear(group.year);
   },
 
   onRailEnd() {
-    const group = this.data.groups[this.data.activeIndex];
-    this.setData({
-      pointerFollow: false,
-      pointerPercent: group?.tickPercent ?? this.data.pointerPercent,
-    });
+    this.setData({ pointerFollow: false });
     setTimeout(() => {
       this.scrubbing = false;
       this.measureTimeline();
