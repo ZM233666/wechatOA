@@ -7,7 +7,7 @@ import { friendlyUnavailablePageData, logPageLoadIssue, standbyPageData } from '
 import {
   readHighlightAlbumWarm,
   toGridThumbUrl,
-} from '../../../../../utils/highlight-image';
+} from '../highlight-image';
 import { rejectNonEmployeeAccess } from '../../../../../utils/identity-access';
 
 interface AlbumGridItem extends HighlightMomentAlbumImageView {

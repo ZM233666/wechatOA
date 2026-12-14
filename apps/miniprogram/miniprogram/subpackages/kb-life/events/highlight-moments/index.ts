@@ -6,7 +6,7 @@ import {
   type HighlightMomentsView,
 } from '../../../../services/kb-life.service';
 import { logPageLoadIssue } from '../../../../utils/friendly-page-error';
-import { saveHighlightAlbumWarm, toGridThumbUrl } from '../../../../utils/highlight-image';
+import { saveHighlightAlbumWarm, toGridThumbUrl } from './highlight-image';
 import { prefetchImageUrls } from '../../../../utils/image-display-cache';
 import { rejectNonEmployeeAccess } from '../../../../utils/identity-access';
 
