@@ -23,7 +23,7 @@
 }
 
 .album-detail__hero .event-detail__hero-title {
-  font-size: 34rpx;
+  font-size: 36rpx;
   line-height: 1.25;
   overflow: hidden;
   white-space: nowrap;

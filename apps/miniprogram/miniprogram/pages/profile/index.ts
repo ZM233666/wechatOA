@@ -14,15 +14,23 @@ import {
 } from '../../services/profile.service';
 import { RequestError } from '../../types/api';
 import { fallbackImageUrl, formatDisplayDate } from '../../utils/format';
-import { PROFILE_OPEN_IDENTITY_BINDING_KEY } from '../../utils/identity-access';
+import {
+  isEmployeeIdentity,
+  PROFILE_OPEN_IDENTITY_BINDING_KEY,
+} from '../../utils/identity-access';
 import { friendlyUnavailablePageData } from '../../utils/friendly-page-error';
 import { PRIVACY_NOTICE_DOC } from './privacy-notice.data';
+import {
+  PERSONAL_INFO_LIST_INTRO,
+  PERSONAL_INFO_LIST_ROWS,
+  PERSONAL_INFO_LIST_TITLE,
+} from './personal-info-list.data';
 
 function isCompanyEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
-type SettingView = 'main' | 'identity-binding' | 'privacy-notice';
+type SettingView = 'main' | 'identity-binding' | 'privacy-notice' | 'personal-info-list';
 
 Page({
   data: {
@@ -47,6 +55,11 @@ Page({
     bindEmailError: '',
     privacyAgreed: false,
     privacyNotice: PRIVACY_NOTICE_DOC,
+    privacyNoticeFromMain: false,
+    showEmployeePrivacyNotice: false,
+    personalInfoListTitle: PERSONAL_INFO_LIST_TITLE,
+    personalInfoListIntro: PERSONAL_INFO_LIST_INTRO,
+    personalInfoListRows: PERSONAL_INFO_LIST_ROWS,
     identityBound: false,
     boundIdentity: null as IdentityBindingRecord | null,
     boundAtDisplay: '',
@@ -97,12 +110,19 @@ Page({
     return true;
   },
 
+  refreshEmployeePrivacyMenu() {
+    this.setData({
+      showEmployeePrivacyNotice: isEmployeeIdentity(),
+    });
+  },
+
   applyIdentityBindingRecord(record: IdentityBindingRecord | null) {
     if (!record) {
       this.setData({
         identityBound: false,
         boundIdentity: null,
         boundAtDisplay: '',
+        showEmployeePrivacyNotice: false,
       });
       return;
     }
@@ -111,6 +131,7 @@ Page({
       boundIdentity: record,
       boundAtDisplay: record.boundAt ? formatDisplayDate(record.boundAt) : '',
       bindSheetVisible: false,
+      showEmployeePrivacyNotice: isEmployeeIdentity(),
     });
   },
 
@@ -128,6 +149,7 @@ Page({
 
   async syncIdentityAndProfile() {
     await Promise.all([syncIdentitySession(), this.loadProfile()]);
+    this.refreshEmployeePrivacyMenu();
   },
 
   async loadProfile() {
@@ -138,6 +160,7 @@ Page({
       this.setData({
         pageStatus: 'success',
         errorText: '',
+        showEmployeePrivacyNotice: isEmployeeIdentity(),
         user: {
           ...this.data.user,
           name: stored.displayName,
@@ -153,8 +176,10 @@ Page({
       this.setData({
         user: result.user,
         pageStatus: 'success',
+        showEmployeePrivacyNotice: isEmployeeIdentity(),
       });
     } catch {
+      this.refreshEmployeePrivacyMenu();
       if (keepContent) {
         return;
       }
@@ -166,9 +191,26 @@ Page({
 
   onSettingBack() {
     if (this.data.settingView === 'privacy-notice') {
+      if (this.data.privacyNoticeFromMain) {
+        this.setData({
+          settingView: 'main',
+          navTitle: 'Setting',
+          privacyNoticeFromMain: false,
+        });
+        this.refreshEmployeePrivacyMenu();
+        return;
+      }
       this.setData({
         settingView: 'identity-binding',
         navTitle: '身份绑定',
+        privacyNoticeFromMain: false,
+      });
+      return;
+    }
+    if (this.data.settingView === 'personal-info-list') {
+      this.setData({
+        settingView: 'main',
+        navTitle: 'Setting',
       });
       return;
     }
@@ -180,6 +222,8 @@ Page({
       bindCompanyEmail: '',
       bindEmailError: '',
       privacyAgreed: false,
+      privacyNoticeFromMain: false,
+      showEmployeePrivacyNotice: isEmployeeIdentity(),
       ...(stored
         ? {
             pageStatus: 'success' as const,
@@ -199,6 +243,25 @@ Page({
     this.setData({
       settingView: 'privacy-notice',
       navTitle: '个人信息保护告知书',
+      privacyNoticeFromMain: false,
+    });
+  },
+
+  onEmployeePrivacyNoticeTap() {
+    if (!isEmployeeIdentity()) {
+      return;
+    }
+    this.setData({
+      settingView: 'privacy-notice',
+      navTitle: '克诺尔轨道',
+      privacyNoticeFromMain: true,
+    });
+  },
+
+  onPersonalInfoListTap() {
+    this.setData({
+      settingView: 'personal-info-list',
+      navTitle: '克诺尔轨道',
     });
   },
 

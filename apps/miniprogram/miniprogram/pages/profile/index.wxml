@@ -30,6 +30,24 @@
           </view>
           <text class="setting-menu__arrow">›</text>
         </view>
+        <view class="setting-menu__item tap-feedback" bindtap="onPersonalInfoListTap">
+          <view class="setting-menu__text">
+            <text class="setting-menu__title">个人信息收集清单</text>
+            <text class="setting-menu__subtitle">Personal Information Collection List</text>
+          </view>
+          <text class="setting-menu__arrow">›</text>
+        </view>
+        <view
+          wx:if="{{showEmployeePrivacyNotice}}"
+          class="setting-menu__item tap-feedback"
+          bindtap="onEmployeePrivacyNoticeTap"
+        >
+          <view class="setting-menu__text">
+            <text class="setting-menu__title">微信小程序个人信息保护告知书</text>
+            <text class="setting-menu__subtitle">Personal Information Protection Notice</text>
+          </view>
+          <text class="setting-menu__arrow">›</text>
+        </view>
       </view>
     </block>
   </view>
@@ -144,4 +162,29 @@
       </block>
     </view>
   </view>
+
+  <scroll-view
+    wx:elif="{{settingView === 'personal-info-list'}}"
+    class="info-list"
+    scroll-y
+    enhanced
+    show-scrollbar="{{false}}"
+  >
+    <view class="info-list__card">
+      <text class="info-list__title">{{personalInfoListTitle}}</text>
+      <text class="info-list__intro">{{personalInfoListIntro}}</text>
+      <view class="info-list__table">
+        <view class="info-list__row info-list__row--head">
+          <text class="info-list__cell info-list__cell--scenario">业务/功能场景</text>
+          <text class="info-list__cell info-list__cell--purpose">收集目的</text>
+          <text class="info-list__cell info-list__cell--type">个人信息类型</text>
+        </view>
+        <view class="info-list__row" wx:for="{{personalInfoListRows}}" wx:key="scenario">
+          <text class="info-list__cell info-list__cell--scenario">{{item.scenario}}</text>
+          <text class="info-list__cell info-list__cell--purpose">{{item.purpose}}</text>
+          <text class="info-list__cell info-list__cell--type">{{item.infoType}}</text>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
 </view>

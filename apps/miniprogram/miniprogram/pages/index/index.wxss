@@ -163,7 +163,7 @@ page {
 }
 
 .home-news__title {
-  font-size: 28rpx;
+  font-size: 30rpx;
   font-weight: 500;
   color: #111827;
   line-height: 1.4;

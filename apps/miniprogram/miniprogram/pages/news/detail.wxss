@@ -39,7 +39,7 @@ page {
 
 .news-detail__title {
   display: block;
-  font-size: 38rpx;
+  font-size: 40rpx;
   font-weight: 700;
   color: #111827;
   line-height: 1.4;
@@ -48,7 +48,7 @@ page {
 
 .news-detail__subtitle {
   display: block;
-  font-size: 30rpx;
+  font-size: 32rpx;
   color: #4b5563;
   line-height: 1.5;
   margin-bottom: 16rpx;
@@ -80,7 +80,7 @@ page {
 
 .news-detail__content {
   display: block;
-  font-size: 30rpx;
+  font-size: 32rpx;
   color: #374151;
   line-height: 1.7;
   margin-bottom: 28rpx;

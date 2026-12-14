@@ -55,7 +55,7 @@ page {
 
 .event-detail__hero-title {
   display: block;
-  font-size: 34rpx;
+  font-size: 36rpx;
   font-weight: 700;
   color: #ffffff;
   line-height: 1.4;

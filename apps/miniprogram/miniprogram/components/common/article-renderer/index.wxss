@@ -18,20 +18,20 @@
 }
 
 .ar-heading--1 {
-  font-size: 42rpx;
+  font-size: 44rpx;
 }
 
 .ar-heading--2 {
-  font-size: 36rpx;
+  font-size: 38rpx;
 }
 
 .ar-heading--3 {
-  font-size: 32rpx;
+  font-size: 34rpx;
 }
 
 .ar-paragraph {
   margin-bottom: 24rpx;
-  font-size: 30rpx;
+  font-size: 32rpx;
   color: #374151;
   line-height: 1.7;
 }
@@ -108,7 +108,7 @@
 
 .ar-quote__text {
   display: block;
-  font-size: 30rpx;
+  font-size: 32rpx;
   color: #1f2937;
   line-height: 1.6;
 }
@@ -134,13 +134,13 @@
 .ar-list__mark {
   width: 40rpx;
   color: #d4a84b;
-  font-size: 30rpx;
+  font-size: 32rpx;
   line-height: 1.6;
 }
 
 .ar-list__text {
   flex: 1;
-  font-size: 30rpx;
+  font-size: 32rpx;
   color: #374151;
   line-height: 1.6;
 }
@@ -179,7 +179,7 @@
 
 .ar-callout__title {
   display: block;
-  font-size: 28rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: #00467f;
   margin-bottom: 8rpx;
@@ -187,7 +187,7 @@
 
 .ar-callout__text {
   display: block;
-  font-size: 28rpx;
+  font-size: 30rpx;
   color: #374151;
   line-height: 1.6;
 }
@@ -197,7 +197,7 @@
 }
 
 .ar-link__text {
-  font-size: 30rpx;
+  font-size: 32rpx;
   color: #00467f;
   text-decoration: underline;
 }
