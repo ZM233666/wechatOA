@@ -338,7 +338,7 @@ Page({
         'shuttle-bus',
         async () => {
           const result = await getShuttle(location);
-          return result.routes.length > 0 || (result.map?.routes.length ?? 0) > 0;
+          return result.routes.length > 0;
         },
       ],
       [
