@@ -5,6 +5,9 @@ import { fallbackImageUrl } from '../../utils/format';
 import { friendlyUnavailablePageData } from '../../utils/friendly-page-error';
 
 Page({
+  pageAlive: true,
+  requesting: false,
+
   data: {
     apiBaseUrl: getApiBaseUrl(),
     newsId: '',
@@ -14,17 +17,16 @@ Page({
     emptyDesc: '',
     errorText: '',
     favorited: false,
-    pageAlive: true,
-    requesting: false,
   },
 
   onLoad(query: Record<string, string | undefined>) {
-    this.setData({ pageAlive: true, newsId: query.id ?? '' });
+    this.pageAlive = true;
+    this.setData({ newsId: query.id ?? '' });
     void this.loadDetail();
   },
 
   onUnload() {
-    this.data.pageAlive = false;
+    this.pageAlive = false;
   },
 
   onShareAppMessage() {
@@ -43,7 +45,7 @@ Page({
   },
 
   async loadDetail(force = false) {
-    if (!this.data.pageAlive || this.data.requesting) {
+    if (!this.pageAlive || this.requesting) {
       return;
     }
     const id = this.data.newsId;
@@ -53,42 +55,39 @@ Page({
     }
     const cached = force ? null : peekNewsDetail(id);
     if (cached) {
-      this.setData({ news: cached, pageStatus: 'success', requesting: false, errorText: '' });
+      this.setData({ news: cached, pageStatus: 'success', errorText: '' });
       return;
     }
     const keepContent = Boolean(this.data.news);
-    this.data.requesting = true;
-    this.setData(
-      keepContent
-        ? { requesting: true, errorText: '' }
-        : { requesting: true, pageStatus: 'loading', errorText: '', favorited: false },
-    );
+    this.requesting = true;
+    if (!keepContent) {
+      this.setData({ pageStatus: 'loading', errorText: '', favorited: false });
+    } else if (this.data.errorText) {
+      this.setData({ errorText: '' });
+    }
     try {
       const news = await getNewsDetail(id);
-      if (!this.data.pageAlive) {
+      if (!this.pageAlive) {
         return;
       }
-      this.data.requesting = false;
+      this.requesting = false;
       this.setData({
         news,
         pageStatus: 'success',
-        requesting: false,
       });
     } catch (error) {
-      if (!this.data.pageAlive) {
+      if (!this.pageAlive) {
         return;
       }
       const status = error instanceof RequestError && error.statusCode === 404 ? 'not-found' : 'empty';
-      this.data.requesting = false;
+      this.requesting = false;
       if (this.data.news) {
-        this.setData({ requesting: false });
         return;
       }
       this.setData({
         ...friendlyUnavailablePageData(),
         news: null,
         pageStatus: status,
-        requesting: false,
       });
     }
   },

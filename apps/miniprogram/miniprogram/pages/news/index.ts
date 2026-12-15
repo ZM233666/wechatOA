@@ -18,26 +18,27 @@ Page({
     hasNext: false,
     loadingMore: false,
     listRefreshing: false,
-    pageAlive: true,
-    requesting: false,
   },
 
+  pageAlive: true,
+  requesting: false,
+
   onLoad() {
-    this.setData({ pageAlive: true });
+    this.pageAlive = true;
     void this.bootstrap();
   },
 
   onUnload() {
-    this.data.pageAlive = false;
+    this.pageAlive = false;
   },
 
   onReachBottom() {
     if (
-      !this.data.pageAlive ||
+      !this.pageAlive ||
       this.data.pageStatus !== 'success' ||
       !this.data.hasNext ||
       this.data.loadingMore ||
-      this.data.requesting
+      this.requesting
     ) {
       return;
     }
@@ -49,10 +50,10 @@ Page({
   },
 
   async loadNews(reset: boolean) {
-    if (!this.data.pageAlive || this.data.requesting) {
+    if (!this.pageAlive || this.requesting) {
       return;
     }
-    this.data.requesting = true;
+    this.requesting = true;
     const keepList = reset && this.data.newsList.length > 0;
     if (reset) {
       this.data.hasNext = false;
@@ -60,7 +61,6 @@ Page({
       this.setData(
         keepList
           ? {
-              requesting: true,
               listRefreshing: true,
               errorText: '',
               page: 1,
@@ -68,7 +68,6 @@ Page({
               loadingMore: false,
             }
           : {
-              requesting: true,
               listRefreshing: false,
               pageStatus: 'loading',
               errorText: '',
@@ -80,7 +79,7 @@ Page({
       );
     } else {
       this.data.loadingMore = true;
-      this.setData({ requesting: true, loadingMore: true });
+      this.setData({ loadingMore: true });
     }
     try {
       const page = reset ? 1 : this.data.page + 1;
@@ -89,11 +88,11 @@ Page({
         pageSize: 5,
         keyword: this.data.keyword.trim() || undefined,
       });
-      if (!this.data.pageAlive) {
+      if (!this.pageAlive) {
         return;
       }
       const newsList = reset ? result.items : this.data.newsList.concat(result.items);
-      this.data.requesting = false;
+      this.requesting = false;
       this.data.loadingMore = false;
       this.data.hasNext = result.hasNext;
       this.setData({
@@ -102,7 +101,6 @@ Page({
         hasNext: result.hasNext,
         loadingMore: false,
         listRefreshing: false,
-        requesting: false,
         pageStatus: newsList.length === 0 ? 'empty' : 'success',
         ...(newsList.length === 0
           ? !this.data.keyword.trim()
@@ -112,13 +110,13 @@ Page({
       });
       prefetchNewsDetails(result.items.slice(0, 3).map((item) => item.id));
     } catch (error) {
-      if (!this.data.pageAlive) {
+      if (!this.pageAlive) {
         return;
       }
-      this.data.requesting = false;
+      this.requesting = false;
       this.data.loadingMore = false;
       if (keepList) {
-        this.setData({ loadingMore: false, listRefreshing: false, requesting: false });
+        this.setData({ loadingMore: false, listRefreshing: false });
         wx.showToast({ title: '刷新失败，请稍后重试', icon: 'none' });
         return;
       }
@@ -128,7 +126,6 @@ Page({
       this.setData({
         loadingMore: false,
         listRefreshing: false,
-        requesting: false,
         ...(reset ? friendlyUnavailablePageData() : {}),
       });
     }

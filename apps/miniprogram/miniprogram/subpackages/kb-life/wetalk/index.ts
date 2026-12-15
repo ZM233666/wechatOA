@@ -73,11 +73,12 @@ function filterByYear<T extends WetalkCover>(items: T[], yearLabel: string): T[]
 }
 
 Page({
+  allItems: [] as WetalkListItem[],
+
   data: {
     pageStatus: 'loading' as PageStatus,
     readerVisible: false, readerIssueId: '',
     errorText: '',
-    allItems: [] as WetalkListItem[],
     displayItems: [] as WetalkListItem[],
     yearOptions: ['All'] as string[],
     yearIndex: 0,
@@ -114,7 +115,7 @@ Page({
 
   async loadList(silent = false) {
     const keepContent =
-      silent && this.data.pageStatus === 'success' && this.data.allItems.length > 0;
+      silent && this.data.pageStatus === 'success' && this.allItems.length > 0;
     if (!keepContent) {
       this.setData({ pageStatus: 'loading', errorText: '' });
     }
@@ -126,8 +127,8 @@ Page({
       const selectedYear = yearOptions[yearIndex] || 'All';
       const displayItems = filterByYear(items, selectedYear);
       const moduleEmpty = items.length === 0;
+      this.allItems = items;
       this.setData({
-        allItems: items,
         displayItems,
         yearOptions,
         yearIndex,
@@ -156,7 +157,7 @@ Page({
   onYearChange(event: WechatMiniprogram.PickerChange) {
     const yearIndex = Number(event.detail.value);
     const selectedYear = this.data.yearOptions[yearIndex] || 'All';
-    const displayItems = filterByYear(this.data.allItems, selectedYear);
+    const displayItems = filterByYear(this.allItems, selectedYear);
     this.setData({
       yearIndex,
       selectedYear,
@@ -169,7 +170,7 @@ Page({
     const id = String(event.currentTarget.dataset.id || '');
     const type = String(event.currentTarget.dataset.type || 'news');
     if (!id) return;
-    const item = this.data.allItems.find(value => value.id === id && value.type === type);
+    const item = this.allItems.find(value => value.id === id && value.type === type);
     if (item?.type === 'emagazine' || item?.kind === 'pdf') {
       const readerType = item.type === 'emagazine' ? 'emagazine' : 'news';
       this.setData({ readerVisible: true, readerIssueId: `${readerType}:${id}` });

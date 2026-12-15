@@ -3,26 +3,28 @@ import { fallbackImageUrl } from '../../utils/format';
 import { friendlyUnavailablePageData, logPageLoadIssue } from '../../utils/friendly-page-error';
 
 Page({
+  pageAlive: true,
+  requesting: false,
+
   data: {
     caseId: '',
     item: null as ProjectCaseView | null,
     pageStatus: 'loading' as 'loading' | 'success' | 'empty' | 'error',
     errorText: '',
-    pageAlive: true,
-    requesting: false,
   },
 
   onLoad(query: Record<string, string | undefined>) {
-    this.setData({ pageAlive: true, caseId: query.id ?? '' });
+    this.pageAlive = true;
+    this.setData({ caseId: query.id ?? '' });
     void this.loadDetail();
   },
 
   onUnload() {
-    this.data.pageAlive = false;
+    this.pageAlive = false;
   },
 
   async loadDetail(force = false) {
-    if (!this.data.pageAlive || this.data.requesting) {
+    if (!this.pageAlive || this.requesting) {
       return;
     }
     const id = this.data.caseId;
@@ -32,32 +34,34 @@ Page({
     }
     const cached = force ? null : peekCaseDetail(id);
     if (cached) {
-      this.setData({ item: cached, pageStatus: 'success', requesting: false, errorText: '' });
+      this.setData({ item: cached, pageStatus: 'success', errorText: '' });
       return;
     }
     const keepContent = Boolean(this.data.item);
-    this.data.requesting = true;
-    this.setData(keepContent ? { requesting: true, errorText: '' } : { requesting: true, pageStatus: 'loading', errorText: '' });
+    this.requesting = true;
+    if (!keepContent) {
+      this.setData({ pageStatus: 'loading', errorText: '' });
+    } else if (this.data.errorText) {
+      this.setData({ errorText: '' });
+    }
     try {
       const item = await getCaseDetail(id);
-      if (!this.data.pageAlive) {
+      if (!this.pageAlive) {
         return;
       }
-      this.data.requesting = false;
-      this.setData({ item, pageStatus: 'success', requesting: false });
+      this.requesting = false;
+      this.setData({ item, pageStatus: 'success' });
     } catch (error) {
-      if (!this.data.pageAlive) {
+      if (!this.pageAlive) {
         return;
       }
-      this.data.requesting = false;
+      this.requesting = false;
       logPageLoadIssue('case-detail', error);
       if (this.data.item) {
-        this.setData({ requesting: false });
         return;
       }
       this.setData({
         item: null,
-        requesting: false,
         ...friendlyUnavailablePageData(),
       });
     }

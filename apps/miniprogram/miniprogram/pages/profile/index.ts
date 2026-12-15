@@ -19,11 +19,12 @@ import {
   PROFILE_OPEN_IDENTITY_BINDING_KEY,
 } from '../../utils/identity-access';
 import { friendlyUnavailablePageData } from '../../utils/friendly-page-error';
-import { PRIVACY_NOTICE_DOC } from './privacy-notice.data';
+import { PRIVACY_NOTICE_DOC, type PrivacyNoticeDoc } from './privacy-notice.data';
 import {
   PERSONAL_INFO_LIST_INTRO,
   PERSONAL_INFO_LIST_ROWS,
   PERSONAL_INFO_LIST_TITLE,
+  type PersonalInfoListRow,
 } from './personal-info-list.data';
 
 function isCompanyEmail(value: string): boolean {
@@ -54,12 +55,12 @@ Page({
     bindCodeSent: false,
     bindEmailError: '',
     privacyAgreed: false,
-    privacyNotice: PRIVACY_NOTICE_DOC,
+    privacyNotice: null as PrivacyNoticeDoc | null,
     privacyNoticeFromMain: false,
     showEmployeePrivacyNotice: false,
-    personalInfoListTitle: PERSONAL_INFO_LIST_TITLE,
-    personalInfoListIntro: PERSONAL_INFO_LIST_INTRO,
-    personalInfoListRows: PERSONAL_INFO_LIST_ROWS,
+    personalInfoListTitle: '',
+    personalInfoListIntro: '',
+    personalInfoListRows: [] as PersonalInfoListRow[],
     identityBound: false,
     boundIdentity: null as IdentityBindingRecord | null,
     boundAtDisplay: '',
@@ -244,6 +245,7 @@ Page({
       settingView: 'privacy-notice',
       navTitle: '个人信息保护告知书',
       privacyNoticeFromMain: false,
+      ...(this.data.privacyNotice ? {} : { privacyNotice: PRIVACY_NOTICE_DOC }),
     });
   },
 
@@ -255,6 +257,7 @@ Page({
       settingView: 'privacy-notice',
       navTitle: '克诺尔轨道',
       privacyNoticeFromMain: true,
+      ...(this.data.privacyNotice ? {} : { privacyNotice: PRIVACY_NOTICE_DOC }),
     });
   },
 
@@ -262,6 +265,13 @@ Page({
     this.setData({
       settingView: 'personal-info-list',
       navTitle: '克诺尔轨道',
+      ...(this.data.personalInfoListRows.length
+        ? {}
+        : {
+            personalInfoListTitle: PERSONAL_INFO_LIST_TITLE,
+            personalInfoListIntro: PERSONAL_INFO_LIST_INTRO,
+            personalInfoListRows: PERSONAL_INFO_LIST_ROWS,
+          }),
     });
   },
 

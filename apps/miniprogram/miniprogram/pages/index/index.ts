@@ -26,6 +26,9 @@ function isMiniProgramPagePath(url: string): boolean {
 }
 
 Page({
+  pageAlive: true,
+  requesting: false,
+
   data: {
     apiBaseUrl: getApiBaseUrl(),
     newsStatus: null as HomeData['newsStatus'] | null,
@@ -34,14 +37,10 @@ Page({
     newsList: [] as NewsSummary[],
     pageStatus: 'loading' as 'loading' | 'success' | 'empty' | 'error',
     errorText: '',
-    pageAlive: true,
-    requesting: false,
   },
 
   onLoad() {
-    this.setData({
-      pageAlive: true,
-    });
+    this.pageAlive = true;
     const persisted = readPersistedHomeView();
     if (persisted) {
       const empty =
@@ -67,23 +66,23 @@ Page({
   },
 
   onUnload() {
-    this.data.pageAlive = false;
+    this.pageAlive = false;
   },
 
   async loadHome(silent = false) {
-    if (!this.data.pageAlive || this.data.requesting) {
+    if (!this.pageAlive || this.requesting) {
       return;
     }
-    this.data.requesting = true;
+    this.requesting = true;
     const keepContent = silent || this.data.pageStatus === 'success';
     if (!keepContent) {
-      this.setData({ requesting: true, pageStatus: 'loading', errorText: '' });
-    } else {
-      this.setData({ requesting: true, errorText: '' });
+      this.setData({ pageStatus: 'loading', errorText: '' });
+    } else if (this.data.errorText) {
+      this.setData({ errorText: '' });
     }
     try {
       const home = await getHome();
-      if (!this.data.pageAlive) {
+      if (!this.pageAlive) {
         return;
       }
       const empty = home.banners.length === 0 && home.entries.length === 0 && home.newsList.length === 0;
@@ -97,7 +96,7 @@ Page({
       prefetchNewsDetails(home.newsList.slice(0, 3).map((item) => item.id));
       preDownloadSubpackagesOnWifi(['news', 'brand']);
     } catch {
-      if (!this.data.pageAlive) {
+      if (!this.pageAlive) {
         return;
       }
       if (!keepContent) {
@@ -107,9 +106,8 @@ Page({
         });
       }
     } finally {
-      if (this.data.pageAlive) {
-        this.data.requesting = false;
-        this.setData({ requesting: false });
+      if (this.pageAlive) {
+        this.requesting = false;
       }
     }
   },

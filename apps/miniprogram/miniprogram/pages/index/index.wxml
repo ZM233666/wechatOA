@@ -72,7 +72,7 @@
           bindtouchstart="onNewsTouchStart"
           bindtap="onNewsTap"
         >
-          <image class="home-news__thumb" src="{{media.imageSrc(item.image, apiBaseUrl)}}" mode="aspectFill" data-id="{{item.id}}" binderror="onNewsImageError"></image>
+          <image class="home-news__thumb" src="{{media.imageSrc(item.image, apiBaseUrl)}}" mode="aspectFill" lazy-load="{{true}}" data-id="{{item.id}}" binderror="onNewsImageError"></image>
           <view class="home-news__meta">
             <text class="home-news__title text-ellipsis-2">{{item.title}}</text>
             <text class="home-news__date">{{item.date}}</text>
