@@ -27,13 +27,11 @@
         "canteen/index",
         "holiday-calendar/index",
         "open-positions/index",
-        "open-positions/detail",
         "guidance/index",
         "handbook/index",
         "financial-handbook/index",
         "financial-handbook/document/index",
         "care/index",
-        "care/detail",
         "wetalk/index",
         "wetalk/detail",
         "wetalk/magazine",
@@ -55,7 +53,7 @@
     {
       "root": "pages/products",
       "name": "products",
-      "pages": ["index", "detail", "list", "search"]
+      "pages": ["index"]
     },
     {
       "root": "pages/cases",

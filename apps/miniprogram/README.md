@@ -36,8 +36,8 @@ apps/miniprogram/miniprogram
 
 ## 如何填写 AppID
 
-- `project.config.json` 中默认使用占位 AppID：`touristappid`
-- 若当前微信开发者工具版本不支持该占位值，导入时请填写你自己的 AppID 或使用测试号
+- `project.config.json` 中已配置项目 AppID
+- 若本地需要切换为个人测试号，请在微信开发者工具导入时按需替换
 - **不要**在仓库中写入 AppSecret
 
 ## 本地配置不要提交
@@ -56,11 +56,11 @@ apps/miniprogram/miniprogram
 miniprogram/config/env.ts
 ```
 
-根据 `wx.getAccountInfoSync().miniProgram.envVersion` 选择：
+根据 `wx.getAccountInfoSync().miniProgram.envVersion` 选择（路径前缀均为 `/api/v1/mini`）：
 
 | 环境 | 默认地址 |
 | --- | --- |
-| `develop` | `http://127.0.0.1:8000`（本地 Django Mini API） |
+| `develop` | `https://ljvbmpvvaakh.sealosgzg.site`（连本机 Django 时可临时改为 `http://127.0.0.1:8000`） |
 | `trial` | `https://ljvbmpvvaakh.sealosgzg.site` |
 | `release` | `https://ljvbmpvvaakh.sealosgzg.site` |
 
@@ -68,34 +68,42 @@ miniprogram/config/env.ts
 
 ## 如何新增页面
 
-1. 在 `miniprogram/pages/` 下新建页面目录（含 `.ts` / `.json` / `.wxml` / `.wxss`）
-2. 在 `miniprogram/app.json` 的 `pages` 数组中注册路径
-3. 使用微信开发者工具重新编译
+1. 在 `miniprogram/pages/` 或对应 `miniprogram/subpackages/` 下新建页面目录（含 `.ts` / `.json` / `.wxml` / `.wxss`）
+2. 在 `miniprogram/app.json` 的 `pages` 或 `subPackages` 中注册路径
+3. 若为内部员工受限页，同步在 `miniprogram/sitemap.json` 中添加 `disallow` 规则
+4. 使用微信开发者工具重新编译
 
 ## 如何调用后端接口
 
-1. 在 `miniprogram/services/api.ts` 中新增接口方法
-2. 底层请求走 `miniprogram/services/request.ts`（基于 `wx.request`）
-3. 页面中导入并调用对应方法
+1. 在 `miniprogram/services/endpoints.ts` 中登记接口路径（不要硬编码 `/api/...`）
+2. 在对应业务服务文件（如 `home.service.ts`、`news.service.ts`、`services.service.ts`、`kb-life.service.ts`、`wetalk.service.ts`、`profile.service.ts`）中封装方法
+3. 底层请求统一走 `miniprogram/services/request.ts`（内置 JWT 鉴权与自动刷新、空值清洗、并发去重、缓存及实时日志上报）
 
-示例（已实现）：
+示例：
 
 ```ts
-import { getHealth } from '../../services/api';
+import { API_ENDPOINTS } from './endpoints';
+import { get } from './request';
 
-const result = await getHealth(); // GET /api/health
+export function getHomeData() {
+  return get(API_ENDPOINTS.home);
+}
 ```
 
-## 当前页面（第一阶段）
+## 当前页面结构
 
-四个一级 Tab：
+- **主包 4 个自定义 TabBar 一级页**：
+  - `pages/index/index` — Home（Banner / 快捷入口 / 最新资讯）
+  - `pages/services/index` — Services（数字化服务与洞察入口）
+  - `pages/kb-life/index` — KB Life（员工服务、WeTalk、园区与活动入口）
+  - `pages/profile/index` — Setting（身份绑定、个人信息收集清单、隐私保护告知书）
+  - 另含通用无权限页 `pages/access-denied/index`
+- **6 个业务分包**：
+  - `subpackages/services`：My Dashboard、Digital CBM、Feature Intro、Insights 及阅读器
+  - `subpackages/kb-life`：园区地图、班车、食堂、节假日日历、招聘、指导文件、员工手册、财务手册、员工关怀、WeTalk 新闻与电子杂志、精彩瞬间相册
+  - `pages/news`、`pages/brand`、`pages/products`、`pages/cases`
 
-- `pages/index/index` — 首页（Banner / 快捷入口 / 最新资讯）
-- `pages/services/index` — 服务骨架
-- `pages/kb-life/index` — KB 生活骨架
-- `pages/profile/index` — 我的骨架
-
-设计说明见仓库根目录 `docs/frontend-demo-analysis.md`。素材状态见 `miniprogram/assets/README.md`。
+设计说明见仓库根目录 `docs/frontend-demo-analysis.md`，提审检查清单见 `docs/miniprogram-submission-pages-checklist.md`。素材状态见 `miniprogram/assets/README.md`。
 
 ## 类型检查
 
