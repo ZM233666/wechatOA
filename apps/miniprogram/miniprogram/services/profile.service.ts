@@ -8,7 +8,6 @@ import { get, withRequestCache } from './request';
 import {
   getWeChatAvatarFromStorage,
   pickUserDisplayAvatar,
-  trySyncWeChatAvatarFromAuth,
 } from './wechat-user.service';
 
 export interface ProfileUser {
@@ -101,7 +100,6 @@ function mapProfile(data: ProfileDto): {
 
 /** 拉取个人资料；真实后端读 Mini JWT 会话，Mock 保留 loginCode 契约。 */
 export async function getProfile() {
-  await trySyncWeChatAvatarFromAuth();
   if (getApiEnvironment().dataSource === 'real-server') {
     const authenticated = await ensureMiniSession();
     if (!authenticated) {

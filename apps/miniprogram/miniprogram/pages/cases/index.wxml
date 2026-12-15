@@ -8,7 +8,6 @@
     <view wx:elif="{{pageStatus === 'empty'}}" bindtap="onRetry">
       <empty-state title="{{emptyTitle || '更多内容，即将与你分享'}}" description="{{emptyDesc}}"></empty-state>
     </view>
-    <empty-state wx:elif="{{pageStatus === 'empty'}}" title="暂无项目案例"></empty-state>
 
     <view wx:if="{{listRefreshing}}" class="cases__hint">正在更新</view>
     <view

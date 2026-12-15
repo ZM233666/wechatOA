@@ -24,7 +24,6 @@
         <view wx:elif="{{pageStatus === 'empty'}}" bindtap="onRetry">
           <empty-state title="{{emptyTitle || '更多内容，即将与你分享'}}" description="{{emptyDesc}}"></empty-state>
         </view>
-        <empty-state wx:elif="{{pageStatus === 'empty'}}" title="暂无新闻" description="当前年份没有可展示的内容"></empty-state>
 
         <block wx:elif="{{pageStatus === 'success'}}">
             <block wx:for="{{displayItems}}" wx:key="listKey">
