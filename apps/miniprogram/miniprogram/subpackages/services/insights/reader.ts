@@ -29,9 +29,12 @@ Page({
   },
 
   onShareAppMessage() {
+    const id = this.data.reportId.trim();
     return {
       title: this.data.shareTitle || 'KB Insights',
-      path: `/subpackages/services/insights/reader?id=${encodeURIComponent(this.data.reportId)}`,
+      path: id
+        ? `/subpackages/services/insights/reader?id=${encodeURIComponent(id)}`
+        : '/subpackages/services/insights/index',
       imageUrl: this.data.shareImage || undefined,
     };
   },

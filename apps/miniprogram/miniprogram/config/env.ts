@@ -1,15 +1,14 @@
 export type MiniProgramEnvVersion = 'develop' | 'trial' | 'release';
 
-export type DataSource = 'mock-server' | 'real-server';
+export type DataSource = 'real-server';
 
 export interface ApiEnvironmentConfig {
   apiBaseUrl: string;
-  /** 资源路径前缀：Mock `/api`，正式 Django Mini `/api/v1/mini` */
+  /** 资源路径前缀：Django Mini `/api/v1/mini` */
   miniApiPathPrefix: string;
   timeout: number;
   enableDebugLog: boolean;
   dataSource: DataSource;
-  mockScenario?: string;
 }
 
 /**

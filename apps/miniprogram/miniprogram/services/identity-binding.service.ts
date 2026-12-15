@@ -1,12 +1,7 @@
 import { API_ENDPOINTS } from './endpoints';
-import {
-  ensureMiniSession,
-  getSessionLoginCode,
-  loginMiniSession,
-} from './identity-login.service';
+import { ensureMiniSession, loginMiniSession } from './identity-login.service';
 import { get, post } from './request';
 import { RequestError } from '../types/api';
-import { getApiEnvironment } from '../config/env';
 import { getTempBindToken, setAccessToken, setRefreshToken, setTempBindToken } from './auth-session';
 
 export type IdentityBindingRecord = {
@@ -15,13 +10,6 @@ export type IdentityBindingRecord = {
   displayName: string;
   department: string;
   roleLabel: string;
-};
-
-type IdentityBindingInfo = IdentityBindingRecord;
-
-type IdentityBindingStatus = {
-  bound: boolean;
-  binding: IdentityBindingInfo | null;
 };
 
 type MiniSessionMe = {
@@ -75,71 +63,35 @@ export function clearIdentityBinding(): void {
   }
 }
 
-function mapBindingInfoToRecord(info: IdentityBindingInfo): IdentityBindingRecord {
-  return {
-    companyEmail: info.companyEmail,
-    boundAt: info.boundAt,
-    displayName: info.displayName,
-    department: info.department,
-    roleLabel: info.roleLabel,
-  };
+/** 兼容旧调用签名；正式后端统一使用 Authorization Bearer。 */
+export async function getLoginCodeQueryParams(): Promise<Record<string, never>> {
+  return {};
 }
 
-/** Mock 兼容参数；真实后端统一使用 Authorization Bearer。 */
-export async function getLoginCodeQueryParams(): Promise<{ loginCode: string } | Record<string, never>> {
-  if (getApiEnvironment().dataSource === 'real-server') {
-    return {};
-  }
-  try {
-    const loginCode = await getSessionLoginCode();
-    return loginCode ? { loginCode } : {};
-  } catch {
-    return {};
-  }
-}
-
-/** @deprecated 请使用 getSessionLoginCode，保证与会话身份同步共用同一 code */
-export function getWeChatLoginCode(): Promise<string> {
-  return getSessionLoginCode();
-}
-
-/** 从服务端拉取绑定状态；真实后端以 Mini JWT 查询 session/me。 */
+/** 从服务端拉取绑定状态（以 Mini JWT 查询 session/me）。 */
 export async function fetchIdentityBindingFromServer(): Promise<IdentityBindingRecord | null> {
-  if (getApiEnvironment().dataSource === 'real-server') {
-    const authenticated = await ensureMiniSession();
-    if (!authenticated) {
-      // 微信换票失败时保留上次绑定，避免每次打开都要求重新绑定。
-      return getStoredIdentityBinding();
-    }
-    let session: MiniSessionMe;
-    try {
-      session = await get<MiniSessionMe>(API_ENDPOINTS.miniappSessionMe);
-    } catch {
-      return getStoredIdentityBinding();
-    }
-    if (!session.email) {
-      clearIdentityBinding();
-      return null;
-    }
-    const record: IdentityBindingRecord = {
-      companyEmail: session.email,
-      boundAt: session.boundAt,
-      displayName: session.displayName,
-      department: session.department || session.company?.name || '',
-      roleLabel: session.roleLabel || session.identityType,
-    };
-    saveIdentityBinding(record);
-    return record;
+  const authenticated = await ensureMiniSession();
+  if (!authenticated) {
+    // 微信换票失败时保留上次绑定，避免每次打开都要求重新绑定。
+    return getStoredIdentityBinding();
   }
-  const loginCode = await getSessionLoginCode();
-  const status = await get<IdentityBindingStatus>(API_ENDPOINTS.profileIdentityBinding, {
-    loginCode,
-  });
-  if (!status.bound || !status.binding) {
+  let session: MiniSessionMe;
+  try {
+    session = await get<MiniSessionMe>(API_ENDPOINTS.miniappSessionMe);
+  } catch {
+    return getStoredIdentityBinding();
+  }
+  if (!session.email) {
     clearIdentityBinding();
     return null;
   }
-  const record = mapBindingInfoToRecord(status.binding);
+  const record: IdentityBindingRecord = {
+    companyEmail: session.email,
+    boundAt: session.boundAt,
+    displayName: session.displayName,
+    department: session.department || session.company?.name || '',
+    roleLabel: session.roleLabel || session.identityType,
+  };
   saveIdentityBinding(record);
   return record;
 }
@@ -166,52 +118,36 @@ export async function submitIdentityBinding(
   verificationCode?: string,
 ): Promise<IdentityBindingRecord> {
   const email = companyEmail.trim();
-  if (getApiEnvironment().dataSource === 'real-server') {
-    const code = verificationCode?.trim();
-    if (!code) {
-      await sendIdentityEmailCode(email);
-      throw new RequestError(
-        '验证码已发送，请输入邮箱验证码后完成绑定',
-        undefined,
-        undefined,
-        'CODE_REQUIRED',
-      );
-    }
-    let tempToken = getTempBindToken();
-    if (!tempToken) {
-      await loginMiniSession();
-      tempToken = getTempBindToken();
-    }
-    if (!tempToken) {
-      throw new RequestError('绑定会话已失效，请重试', undefined, undefined, 'UNAUTHORIZED');
-    }
-    const session = await post<{ access: string; refresh: string }>(
-      API_ENDPOINTS.authBind,
-      { email, code },
-      { Authorization: `JWT ${tempToken}` },
-      { auth: false },
+  const code = verificationCode?.trim();
+  if (!code) {
+    await sendIdentityEmailCode(email);
+    throw new RequestError(
+      '验证码已发送，请输入邮箱验证码后完成绑定',
+      undefined,
+      undefined,
+      'CODE_REQUIRED',
     );
-    setAccessToken(session.access);
-    setRefreshToken(session.refresh);
-    setTempBindToken('');
-    const record = await fetchIdentityBindingFromServer();
-    if (!record) {
-      throw new RequestError('绑定成功，但登录会话刷新失败，请重试');
-    }
-    return record;
   }
-  const loginCode = await getSessionLoginCode();
-  const result = await post<{ bound: boolean; binding: IdentityBindingInfo }>(
-    API_ENDPOINTS.profileIdentityBinding,
-    {
-      companyEmail: email,
-      loginCode,
-    },
+  let tempToken = getTempBindToken();
+  if (!tempToken) {
+    await loginMiniSession();
+    tempToken = getTempBindToken();
+  }
+  if (!tempToken) {
+    throw new RequestError('绑定会话已失效，请重试', undefined, undefined, 'UNAUTHORIZED');
+  }
+  const session = await post<{ access: string; refresh: string }>(
+    API_ENDPOINTS.authBind,
+    { email, code },
+    { Authorization: `JWT ${tempToken}` },
+    { auth: false },
   );
-  if (!result.bound || !result.binding) {
-    throw new RequestError('绑定失败，请稍后重试');
+  setAccessToken(session.access);
+  setRefreshToken(session.refresh);
+  setTempBindToken('');
+  const record = await fetchIdentityBindingFromServer();
+  if (!record) {
+    throw new RequestError('绑定成功，但登录会话刷新失败，请重试');
   }
-  const record = mapBindingInfoToRecord(result.binding);
-  saveIdentityBinding(record);
   return record;
 }

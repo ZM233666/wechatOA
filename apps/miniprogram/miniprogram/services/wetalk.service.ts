@@ -2,7 +2,6 @@ import { getApiBaseUrl, getApiEnvironment, getCurrentEnvVersion, isForbiddenProd
 import type { InsightReportView } from './services.service';
 import { API_ENDPOINTS } from './endpoints';
 import { buildAuthorizationHeader, getAccessToken } from './auth-session';
-import { getLoginCodeQueryParams } from './identity-binding.service';
 import {
   TAB_CACHE_FRESH_MS,
   TAB_CACHE_KEYS,
@@ -106,14 +105,8 @@ function toWetalkCover(item: WetalkItem, headers: Record<string, string>): Wetal
   };
 }
 
-/** real-server 走 Mini JWT；Mock 兼容 X-Login-Code。 */
 async function identityHeaders(): Promise<Record<string, string>> {
-  const env = getApiEnvironment();
-  if (env.dataSource === 'real-server') {
-    return buildAuthorizationHeader();
-  }
-  const identity = await getLoginCodeQueryParams();
-  return identity.loginCode ? { 'X-Login-Code': identity.loginCode } : {};
+  return buildAuthorizationHeader();
 }
 
 /** No persistent list/detail cache: these responses contain expiring asset URLs. */

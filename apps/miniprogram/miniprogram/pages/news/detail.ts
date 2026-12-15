@@ -37,7 +37,7 @@ Page({
     }
     return {
       title: news.shareTitle || news.title,
-      path: `/pages/news/detail?id=${news.id}`,
+      path: `/pages/news/detail?id=${encodeURIComponent(news.id)}`,
       imageUrl: news.shareImage || news.image,
     };
   },
@@ -78,7 +78,7 @@ Page({
       if (!this.data.pageAlive) {
         return;
       }
-      const status = error instanceof RequestError && error.statusCode === 404 ? 'not-found' : 'error';
+      const status = error instanceof RequestError && error.statusCode === 404 ? 'not-found' : 'empty';
       this.data.requesting = false;
       if (this.data.news) {
         this.setData({ requesting: false });
