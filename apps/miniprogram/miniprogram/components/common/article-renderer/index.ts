@@ -1,7 +1,7 @@
 import { normalizeCarouselIntervalMs } from '../../../constants/design';
 import type { ArticleContentBlock, RichTextSpan } from '../../../types/content';
-import { getCurrentEnvVersion } from '../../../config/env';
 import { absolutizeMediaUrl } from '../../../utils/format';
+import { logWarn } from '../../../utils/logger';
 
 const KNOWN_TYPES = new Set([
   'heading',
@@ -70,9 +70,7 @@ function toRenderBlocks(blocks: ArticleContentBlock[]): RenderBlock[] {
   return blocks
     .filter((block) => {
       if (!KNOWN_TYPES.has(block.type)) {
-        if (getCurrentEnvVersion() === 'develop') {
-          console.warn('[article-renderer] unknown block type ignored:', block.type);
-        }
+        logWarn('article-renderer', 'unknown block type ignored:', block.type);
         return false;
       }
       return true;

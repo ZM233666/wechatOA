@@ -1,6 +1,7 @@
 import { getProductDetail, peekProductDetail, type ProductCategoryView } from './products.service';
 import { fallbackImageUrl } from '../../utils/format';
 import { friendlyUnavailablePageData, logPageLoadIssue } from '../../utils/friendly-page-error';
+import { logError } from '../../utils/logger';
 
 Page({
   data: {
@@ -108,7 +109,7 @@ Page({
           title: '无法打开产品列表',
           icon: 'none',
         });
-        console.error('[products/detail] navigateTo list failed', error, url);
+        logError('products/detail', 'navigateTo list failed', error, url);
       },
     });
   },

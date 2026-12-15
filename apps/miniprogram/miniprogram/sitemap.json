@@ -1,6 +1,74 @@
 {
-  "desc": "关于本小程序的索引配置",
+  "desc": "关于本小程序的索引配置：禁止收录内部员工受限页与无权限提示页，其余公开页允许索引",
   "rules": [
+    {
+      "action": "disallow",
+      "page": "pages/access-denied/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/services/my-dashboard/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/services/digital-cbm/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/services/feature-intro/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/services/insights/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/services/insights/reader"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/kb-life/campus-map/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/kb-life/shuttle-bus/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/kb-life/canteen/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/kb-life/holiday-calendar/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/kb-life/guidance/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/kb-life/handbook/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/kb-life/financial-handbook/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/kb-life/financial-handbook/document/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/kb-life/wetalk/index"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/kb-life/wetalk/detail"
+    },
+    {
+      "action": "disallow",
+      "page": "subpackages/kb-life/wetalk/magazine"
+    },
     {
       "action": "allow",
       "page": "*"

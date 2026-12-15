@@ -6,6 +6,8 @@ import {
   CONTENT_UNAVAILABLE_TITLE,
 } from '../constants/content-unavailable';
 
+import { logWarn } from './logger';
+
 /** 列表/详情拉取失败：统一空态，不向用户暴露 HTTP 或后端 message */
 export function friendlyUnavailablePageData(options?: {
   title?: string;
@@ -51,7 +53,7 @@ export function standbyContentFields(): {
 
 export function logPageLoadIssue(scope: string, error: unknown): void {
   const message = error instanceof Error ? error.message : String(error);
-  console.warn(`[${scope}]`, message);
+  logWarn(scope, message);
 }
 
 export {

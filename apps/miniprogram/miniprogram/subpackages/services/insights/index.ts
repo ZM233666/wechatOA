@@ -1,6 +1,7 @@
 import { getInsightReports, type InsightCover } from '../../../services/services.service';
+import { ensureEmployeeAccess } from '../../../services/identity-session.service';
 import { openInsightContent } from '../../../utils/insights';
-import { handleIdentityAccessFailure, rejectNonEmployeeAccess } from '../../../utils/identity-access';
+import { handleIdentityAccessFailure } from '../../../utils/identity-access';
 import { friendlyUnavailablePageData, logPageLoadIssue, standbyContentFields } from '../../../utils/friendly-page-error';
 
 Page({
@@ -15,8 +16,8 @@ Page({
     sharePath: '',
   },
 
-  onLoad() {
-    if (rejectNonEmployeeAccess('KB Insights')) {
+  async onLoad() {
+    if (!(await ensureEmployeeAccess('KB Insights'))) {
       return;
     }
     void this.loadInsights();

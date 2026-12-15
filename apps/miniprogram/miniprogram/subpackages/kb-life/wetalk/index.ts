@@ -1,4 +1,8 @@
 import { getWetalkIssues, getWetalkMagazines, type WetalkCover } from '../../../services/wetalk.service';
+import {
+  ensureEmployeeAccess,
+  getIdentitySessionSnapshot,
+} from '../../../services/identity-session.service';
 import { handleIdentityAccessFailure, rejectEmployeeOnlyAccess } from '../../../utils/identity-access';
 import { friendlyUnavailablePageData, logPageLoadIssue, standbyContentFields } from '../../../utils/friendly-page-error';
 
@@ -82,14 +86,17 @@ Page({
     shareImage: '',
   },
 
-  onLoad() {
-    if (rejectEmployeeOnlyAccess('WeTalk')) {
+  async onLoad() {
+    if (!(await ensureEmployeeAccess('WeTalk'))) {
       return;
     }
     void this.loadList();
   },
 
   onShow() {
+    if (!getIdentitySessionSnapshot().ready) {
+      return;
+    }
     if (rejectEmployeeOnlyAccess('WeTalk')) {
       return;
     }

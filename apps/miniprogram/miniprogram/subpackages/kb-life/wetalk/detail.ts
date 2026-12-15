@@ -1,18 +1,23 @@
 import { getWetalkDetail, type WetalkItem } from '../../../services/wetalk.service';
+import {
+  ensureEmployeeAccess,
+  getIdentitySessionSnapshot,
+} from '../../../services/identity-session.service';
 import { handleIdentityAccessFailure, rejectEmployeeOnlyAccess } from '../../../utils/identity-access';
 import { friendlyUnavailablePageData, logPageLoadIssue } from '../../../utils/friendly-page-error';
 
 Page({
   data: { article: null as WetalkItem | null, articleId: '', readerVisible: false, readerIssueId: '',
     pageStatus: 'loading' as 'loading' | 'success' | 'empty' | 'error', errorText: '' },
-  onLoad(query: Record<string, string | undefined>) {
-    if (rejectEmployeeOnlyAccess('WeTalk')) return;
+  async onLoad(query: Record<string, string | undefined>) {
+    if (!(await ensureEmployeeAccess('WeTalk'))) return;
     const id = (query.id || '').trim();
     this.setData({ articleId: id });
     if (!id) { this.setData({ pageStatus: 'empty' }); return; }
     void this.loadArticle(id);
   },
   onShow() {
+    if (!getIdentitySessionSnapshot().ready) return;
     if (rejectEmployeeOnlyAccess('WeTalk')) return;
     if (this.data.articleId && this.data.pageStatus !== 'loading') void this.loadArticle(this.data.articleId);
   },

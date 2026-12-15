@@ -7,6 +7,7 @@ import {
   setAccessToken,
 } from './auth-session';
 import { API_ENDPOINTS } from './endpoints';
+import { logDebug, logError, logWarn } from '../utils/logger';
 
 const responseCache = new Map<string, { value: unknown; expiresAt: number }>();
 const inFlightRequests = new Map<string, Promise<unknown>>();
@@ -184,7 +185,7 @@ function executeRequest<T>(options: RequestOptions, retried: boolean): Promise<T
     const message =
       `当前 ${version} 环境尚未配置有效的正式 API 地址，请先在环境配置中填写 HTTPS API 域名。` +
       `（当前值: ${env.apiBaseUrl || '（空）'}）`;
-    console.error('[api]', message);
+    logError('api', message);
     return Promise.reject(new RequestError(message));
   }
   const { url, method = 'GET', header, timeout = env.timeout, auth = true } = options;
@@ -192,9 +193,7 @@ function executeRequest<T>(options: RequestOptions, retried: boolean): Promise<T
   const fullUrl = joinUrl(env.apiBaseUrl, url);
 
   return new Promise<T>((resolve, reject) => {
-    if (env.enableDebugLog) {
-      console.log('[api]', method, fullUrl, data ?? '');
-    }
+    logDebug('api', method, fullUrl, data ?? '');
     wx.request({
       url: fullUrl,
       method: method as WechatMiniprogram.RequestOption['method'],
@@ -221,17 +220,22 @@ function executeRequest<T>(options: RequestOptions, retried: boolean): Promise<T
             if (res.statusCode === 401 || code === 'UNAUTHORIZED' || code === 'TOKEN_EXPIRED') {
               clearAuthSession();
             }
+            if (res.statusCode >= 500) {
+              logError('api', `${method} ${url} HTTP ${res.statusCode}`, code || message);
+            }
             reject(new RequestError(message, res.statusCode, res.data, code));
             return;
           }
           resolve(unwrapResponse<T>(res.statusCode, res.data));
         } catch (error) {
+          logWarn('api', `${method} ${url} parse failed`, error);
           reject(error instanceof RequestError ? error : new RequestError('响应解析失败', res.statusCode, res.data));
         }
       },
       fail(err) {
         const raw = err.errMsg || '网络请求失败';
         const message = /timeout|timed out|超时/i.test(raw) ? '加载超时，请检查网络或稍后重试' : raw;
+        logWarn('api', `${method} ${url} network fail`, raw);
         reject(new RequestError(message));
       },
     });

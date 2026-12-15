@@ -1,6 +1,10 @@
 import type { IdentityAccessTier } from '../utils/identity-access';
 import { invalidateRequestCache } from './request';
-import { resolveIdentityAccessTier } from '../utils/identity-access';
+import {
+  isEmployeeIdentity,
+  rejectNonEmployeeAccess,
+  resolveIdentityAccessTier,
+} from '../utils/identity-access';
 import {
   clearIdentityBinding,
   fetchIdentityBindingFromServer,
@@ -137,4 +141,18 @@ export function clearIdentitySession(): void {
   lastIdentitySyncAt = 0;
   sessionReady = true;
   publishSnapshot(null, true);
+}
+
+/**
+ * 异步员工门禁：本地已确认为员工时立即放行；
+ * 冷启动直接进入分享深链且首次身份同步尚未完成时，先复用 syncIdentitySession() 等待同步后再判定，避免误拦。
+ */
+export async function ensureEmployeeAccess(title = ''): Promise<boolean> {
+  if (isEmployeeIdentity()) {
+    return true;
+  }
+  if (!sessionReady) {
+    await syncIdentitySession();
+  }
+  return !rejectNonEmployeeAccess(title);
 }

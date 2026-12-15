@@ -1,4 +1,4 @@
-import { rejectNonEmployeeAccess } from '../../../utils/identity-access';
+import { ensureEmployeeAccess } from '../../../services/identity-session.service';
 
 Page({
   data: {
@@ -8,8 +8,8 @@ Page({
     shareImage: '',
   },
 
-  onLoad(query: Record<string, string | undefined>) {
-    if (rejectNonEmployeeAccess('KB Insights')) {
+  async onLoad(query: Record<string, string | undefined>) {
+    if (!(await ensureEmployeeAccess('KB Insights'))) {
       return;
     }
     const id = query.id ?? '';
