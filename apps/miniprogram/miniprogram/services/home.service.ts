@@ -8,7 +8,7 @@ import type { HomeBanner, HomeData, NewsSummary, QuickEntry } from '../types/hom
 import { firstNewsCover, formatDisplayDate, toAssetUrl } from '../utils/format';
 import { API_ENDPOINTS } from './endpoints';
 import { readPersistedSnapshot, withPersistedStaleWhileRevalidate } from './persisted-swr';
-import { get } from './request';
+import { request } from './request';
 
 export interface HomeViewData {
   newsStatus: HomeData['newsStatus'] | null;
@@ -23,7 +23,7 @@ export function readPersistedHomeView(): HomeViewData | null {
 
 export async function getHome(): Promise<HomeViewData> {
   return withPersistedStaleWhileRevalidate(TAB_CACHE_KEYS.home, TAB_CACHE_FRESH_MS, TAB_CACHE_STALE_MS, async () => {
-    const data = await get<HomeData>(API_ENDPOINTS.home);
+    const data = await request<HomeData>({ url: API_ENDPOINTS.home, method: 'GET', auth: false });
     return {
       newsStatus: data.newsStatus ?? null,
       banners: data.banners.map((item) => ({

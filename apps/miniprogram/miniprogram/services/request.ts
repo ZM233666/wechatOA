@@ -191,6 +191,8 @@ function executeRequest<T>(options: RequestOptions, retried: boolean): Promise<T
   const { url, method = 'GET', header, timeout = env.timeout, auth = true } = options;
   const data = compactRequestData(options.data);
   const fullUrl = joinUrl(env.apiBaseUrl, url);
+  const requestHeaders = buildHeader(header, auth);
+  const hadAuthHeader = Boolean(requestHeaders.Authorization);
 
   return new Promise<T>((resolve, reject) => {
     logDebug('api', method, fullUrl, data ?? '');
@@ -198,7 +200,7 @@ function executeRequest<T>(options: RequestOptions, retried: boolean): Promise<T
       url: fullUrl,
       method: method as WechatMiniprogram.RequestOption['method'],
       data,
-      header: buildHeader(header, auth),
+      header: requestHeaders,
       timeout,
       success(res) {
         try {
@@ -213,6 +215,10 @@ function executeRequest<T>(options: RequestOptions, retried: boolean): Promise<T
                   return;
                 }
                 clearAuthSession();
+                if (auth && hadAuthHeader) {
+                  executeRequest<T>({ ...options, auth: false }, true).then(resolve, reject);
+                  return;
+                }
                 reject(new RequestError(message, res.statusCode, res.data, code));
               });
               return;

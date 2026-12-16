@@ -5,7 +5,7 @@ import { prefetchNewsDetails } from '../../services/news.service';
 import { preDownloadSubpackage, preDownloadSubpackagesOnWifi } from '../../utils/preload';
 import type { HomeBanner, HomeData, NewsSummary, QuickEntry } from '../../types/home';
 import { fallbackImageUrl } from '../../utils/format';
-import { friendlyUnavailablePageData } from '../../utils/friendly-page-error';
+import { friendlyUnavailablePageData, logPageLoadIssue } from '../../utils/friendly-page-error';
 
 const ENTRY_PATHS: Record<string, string> = {
   news: '/pages/news/index',
@@ -62,6 +62,8 @@ Page({
     syncCustomTabBar('home');
     if (this.data.pageStatus === 'success') {
       void this.loadHome(true);
+    } else if (this.data.pageStatus === 'empty') {
+      void this.loadHome(false);
     }
   },
 
@@ -95,10 +97,11 @@ Page({
       });
       prefetchNewsDetails(home.newsList.slice(0, 3).map((item) => item.id));
       preDownloadSubpackagesOnWifi(['news', 'brand']);
-    } catch {
+    } catch (error) {
       if (!this.pageAlive) {
         return;
       }
+      logPageLoadIssue('home', error);
       if (!keepContent) {
         this.setData({
           pageStatus: 'empty',
