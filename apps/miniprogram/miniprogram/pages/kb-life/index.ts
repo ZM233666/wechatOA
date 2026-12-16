@@ -142,7 +142,9 @@ Page({
 
   onLoad() {
     preDownloadSubpackage('kb-life');
-    prefetchCompanyActivities();
+    if (!shouldBlockWetalkForNonEmployee()) {
+      prefetchCompanyActivities();
+    }
     bindIdentitySessionRefresh(this, () => {
       void this.loadEntries();
     });
@@ -189,8 +191,9 @@ Page({
       (this as unknown as { _lastEntriesLoadedAt?: number })._lastEntriesLoadedAt ?? 0;
     if (
       !identityChanged &&
-      this.data.pageStatus === 'success' &&
-      Date.now() - lastLoadedAt >= KB_LIFE_REFRESH_INTERVAL_MS
+      ((this.data.pageStatus === 'success' &&
+        Date.now() - lastLoadedAt >= KB_LIFE_REFRESH_INTERVAL_MS) ||
+        this.data.pageStatus === 'empty')
     ) {
       void this.loadEntries();
     }

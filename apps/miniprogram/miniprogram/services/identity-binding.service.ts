@@ -2,7 +2,13 @@ import { API_ENDPOINTS } from './endpoints';
 import { ensureMiniSession, loginMiniSession } from './identity-login.service';
 import { get, post } from './request';
 import { RequestError } from '../types/api';
-import { getTempBindToken, setAccessToken, setRefreshToken, setTempBindToken } from './auth-session';
+import {
+  getAccessToken,
+  getTempBindToken,
+  setAccessToken,
+  setRefreshToken,
+  setTempBindToken,
+} from './auth-session';
 
 export type IdentityBindingRecord = {
   companyEmail: string;
@@ -79,7 +85,21 @@ export async function fetchIdentityBindingFromServer(): Promise<IdentityBindingR
   try {
     session = await get<MiniSessionMe>(API_ENDPOINTS.miniappSessionMe);
   } catch {
-    return getStoredIdentityBinding();
+    // 旧 access/refresh token 均过期被清空时，用 wx.login() 静默换新 JWT 并重试一次
+    if (!getAccessToken()) {
+      try {
+        const relogged = await loginMiniSession();
+        if (relogged && getAccessToken()) {
+          session = await get<MiniSessionMe>(API_ENDPOINTS.miniappSessionMe);
+        } else {
+          return getStoredIdentityBinding();
+        }
+      } catch {
+        return getStoredIdentityBinding();
+      }
+    } else {
+      return getStoredIdentityBinding();
+    }
   }
   if (!session.email) {
     clearIdentityBinding();

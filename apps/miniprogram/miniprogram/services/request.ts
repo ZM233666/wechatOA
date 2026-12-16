@@ -178,6 +178,16 @@ export function refreshAccessToken(): Promise<boolean> {
   return current;
 }
 
+function isAuthErrorCode(code?: string): boolean {
+  return (
+    code === '4000' ||
+    code === '401' ||
+    code === 'UNAUTHORIZED' ||
+    code === 'TOKEN_EXPIRED' ||
+    code === 'not_authenticated'
+  );
+}
+
 function executeRequest<T>(options: RequestOptions, retried: boolean): Promise<T> {
   const env = getApiEnvironment();
   const version = getCurrentEnvVersion();
@@ -203,28 +213,39 @@ function executeRequest<T>(options: RequestOptions, retried: boolean): Promise<T
       header: requestHeaders,
       timeout,
       success(res) {
+        const handleAuthFailure = (
+          message: string,
+          statusCode: number,
+          responseData: unknown,
+          code?: string,
+        ) => {
+          if (!retried) {
+            void refreshAccessToken().then((refreshed) => {
+              if (refreshed) {
+                executeRequest<T>(options, true).then(resolve, reject);
+                return;
+              }
+              clearAuthSession();
+              if (auth && hadAuthHeader) {
+                executeRequest<T>({ ...options, auth: false }, true).then(resolve, reject);
+                return;
+              }
+              reject(new RequestError(message, statusCode, responseData, code));
+            });
+            return;
+          }
+          clearAuthSession();
+          reject(new RequestError(message, statusCode, responseData, code));
+        };
+
         try {
           if (!isSuccessStatus(res.statusCode)) {
             const raw = res.data;
             const message = readErrorMessage(raw, `请求失败（HTTP ${res.statusCode}）`);
             const code = readErrorCode(raw);
-            if (!retried && (res.statusCode === 401 || code === 'TOKEN_EXPIRED')) {
-              void refreshAccessToken().then((refreshed) => {
-                if (refreshed) {
-                  executeRequest<T>(options, true).then(resolve, reject);
-                  return;
-                }
-                clearAuthSession();
-                if (auth && hadAuthHeader) {
-                  executeRequest<T>({ ...options, auth: false }, true).then(resolve, reject);
-                  return;
-                }
-                reject(new RequestError(message, res.statusCode, res.data, code));
-              });
+            if (res.statusCode === 401 || isAuthErrorCode(code)) {
+              handleAuthFailure(message, res.statusCode, res.data, code);
               return;
-            }
-            if (res.statusCode === 401 || code === 'UNAUTHORIZED' || code === 'TOKEN_EXPIRED') {
-              clearAuthSession();
             }
             if (res.statusCode >= 500) {
               logError('api', `${method} ${url} HTTP ${res.statusCode}`, code || message);
@@ -234,6 +255,10 @@ function executeRequest<T>(options: RequestOptions, retried: boolean): Promise<T
           }
           resolve(unwrapResponse<T>(res.statusCode, res.data));
         } catch (error) {
+          if (error instanceof RequestError && isAuthErrorCode(error.code)) {
+            handleAuthFailure(error.message, res.statusCode, error.responseData, error.code);
+            return;
+          }
           logWarn('api', `${method} ${url} parse failed`, error);
           reject(error instanceof RequestError ? error : new RequestError('响应解析失败', res.statusCode, res.data));
         }

@@ -64,9 +64,12 @@ Page({
 
   onShow() {
     syncCustomTabBar('services');
-    refreshIfIdentitySessionChanged(this, () => {
+    const identityChanged = refreshIfIdentitySessionChanged(this, () => {
       void this.reloadServicesForIdentity();
     });
+    if (!identityChanged && this.data.pageStatus === 'empty') {
+      void this.loadServices();
+    }
   },
 
   reloadServicesForIdentity() {
