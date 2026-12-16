@@ -48,7 +48,7 @@ Component({
     barHeight: 32,
     chrome: true,
     zoomCue: { id: 0, x: 0, y: 0 },
-    rows: [4, 26, 48, 70, 92],
+    rows: [2, 15, 28, 41, 54, 67, 80, 93],
   },
   lifetimes: {
     attached() {
