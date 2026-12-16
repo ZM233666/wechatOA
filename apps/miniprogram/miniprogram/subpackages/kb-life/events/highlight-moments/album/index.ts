@@ -7,6 +7,7 @@ import { friendlyUnavailablePageData, logPageLoadIssue, standbyPageData } from '
 import {
   readHighlightAlbumWarm,
   toGridThumbUrl,
+  toOriginalImageUrl,
 } from '../highlight-image';
 import { rejectNonEmployeeAccess } from '../../../../../utils/identity-access';
 
@@ -68,6 +69,8 @@ Page({
     errorText: '',
     viewerShow: false,
     viewerUrls: [] as string[],
+    viewerThumbs: [] as string[],
+    viewerFallbacks: [] as string[],
     viewerSaves: [] as boolean[],
     viewerStart: 0,
     album: {
@@ -251,12 +254,15 @@ Page({
     const pending = this.pendingImages;
     const images = shown.concat(pending);
     const urls = uniqueImageUrls(images.map((item) => item.url));
-    const viewerUrls = urls.length ? urls : [url];
-    const start = viewerUrls.indexOf(url);
+    const fallbackUrls = urls.length ? urls : [url];
+    const start = fallbackUrls.indexOf(url);
+    const byUrl = new Map(images.map((item) => [item.url, item]));
     this.setData({
       viewerShow: true,
-      viewerUrls,
-      viewerSaves: viewerUrls.map((itemUrl) => Boolean(images.find((item) => item.url === itemUrl)?.allowDownload)),
+      viewerUrls: fallbackUrls.map((itemUrl) => toOriginalImageUrl(itemUrl)),
+      viewerThumbs: fallbackUrls.map((itemUrl) => byUrl.get(itemUrl)?.thumbUrl || itemUrl),
+      viewerFallbacks: fallbackUrls,
+      viewerSaves: fallbackUrls.map((itemUrl) => Boolean(byUrl.get(itemUrl)?.allowDownload)),
       viewerStart: start >= 0 ? start : 0,
     });
   },

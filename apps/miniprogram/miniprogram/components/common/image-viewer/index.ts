@@ -30,12 +30,17 @@ function viewerLabel(): string {
 Component({
   properties: {
     urls: { type: Array, value: [] },
+    thumbs: { type: Array, value: [] },
+    fallbacks: { type: Array, value: [] },
     saves: { type: Array, value: [] },
     startIndex: { type: Number, value: 0 },
   },
   data: {
     ready: false,
     index: 0,
+    activeSrc: '',
+    placeholderSrc: '',
+    hdLoaded: false,
     zoomed: false,
     label: '',
     allowSave: false,
@@ -48,13 +53,20 @@ Component({
   lifetimes: {
     attached() {
       const urls = (this.properties.urls as string[]) || [];
+      const thumbs = (this.properties.thumbs as string[]) || [];
       const requested = Number(this.properties.startIndex) || 0;
       const index = requested >= 0 && requested < urls.length ? requested : 0;
       const saves = (this.properties.saves as boolean[]) || [];
       const bar = barMetrics();
+      const activeSrc = urls[index] || '';
+      const thumb = thumbs[index] || '';
+      const placeholderSrc = thumb && thumb !== activeSrc ? thumb : '';
       this.setData({
         ready: true,
         index,
+        activeSrc,
+        placeholderSrc,
+        hdLoaded: !placeholderSrc,
         zoomed: false,
         label: viewerLabel(),
         allowSave: Boolean(saves[index]),
@@ -128,13 +140,36 @@ Component({
         return;
       }
       const saves = (this.properties.saves as boolean[]) || [];
+      const thumbs = (this.properties.thumbs as string[]) || [];
+      const activeSrc = urls[next] || '';
+      const thumb = thumbs[next] || '';
+      const placeholderSrc = thumb && thumb !== activeSrc ? thumb : '';
       this.zoomed = false;
       this.setData({
         index: next,
+        activeSrc,
+        placeholderSrc,
+        hdLoaded: !placeholderSrc,
         zoomed: false,
         allowSave: Boolean(saves[next]),
         chrome: true,
       });
+    },
+    onImageLoad() {
+      if (!this.data.hdLoaded) {
+        this.setData({ hdLoaded: true });
+      }
+    },
+    onImageError() {
+      const fallbacks = (this.properties.fallbacks as string[]) || [];
+      const fallback = fallbacks[this.data.index] || '';
+      if (fallback && fallback !== this.data.activeSrc) {
+        this.setData({ activeSrc: fallback });
+        return;
+      }
+      if (!this.data.hdLoaded) {
+        this.setData({ hdLoaded: true });
+      }
     },
     onZoom(event: WechatMiniprogram.CustomEvent<{ zoomed?: boolean }>) {
       const zoomed = Boolean(event.detail && event.detail.zoomed);

@@ -10,11 +10,24 @@
 }
 
 .image-viewer__stage {
+  position: relative;
   width: 100%;
   height: 100%;
 }
 
+.image-viewer__placeholder {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
 .image-viewer__stage pinch-image {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   display: block;
@@ -49,10 +62,10 @@
 }
 
 .image-viewer__mark-text {
-  font-size: 20rpx;
+  font-size: 24rpx;
+  font-weight: 500;
   line-height: 1.2;
-  color: rgba(255, 255, 255, 0.08);
-  text-shadow: 0 0 1px rgba(0, 0, 0, 0.08);
+  color: rgba(255, 255, 255, 0.24);
   white-space: nowrap;
 }
 

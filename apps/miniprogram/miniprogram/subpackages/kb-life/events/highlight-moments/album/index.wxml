@@ -47,6 +47,8 @@
   <image-viewer
     wx:if="{{viewerShow}}"
     urls="{{viewerUrls}}"
+    thumbs="{{viewerThumbs}}"
+    fallbacks="{{viewerFallbacks}}"
     saves="{{viewerSaves}}"
     start-index="{{viewerStart}}"
     bind:close="onViewerClose"

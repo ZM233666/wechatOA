@@ -5,9 +5,16 @@
     bindtouchend="onTouchEnd"
     bindtouchcancel="onTouchEnd"
   >
+    <image
+      wx:if="{{ready && !hdLoaded && placeholderSrc}}"
+      class="image-viewer__placeholder"
+      src="{{placeholderSrc}}"
+      mode="aspectFit"
+      webp="{{true}}"
+    ></image>
     <pinch-image
-      wx:if="{{ready && urls.length}}"
-      src="{{urls[index]}}"
+      wx:if="{{ready && activeSrc}}"
+      src="{{activeSrc}}"
       mode="aspectFit"
       height-mode="fill"
       catch-move="{{true}}"
@@ -16,6 +23,8 @@
       zoom-id="{{zoomCue.id}}"
       zoom-x="{{zoomCue.x}}"
       zoom-y="{{zoomCue.y}}"
+      bind:load="onImageLoad"
+      bind:error="onImageError"
       bind:zoomchange="onZoom"
       bind:fingerup="onFingerUp"
     ></pinch-image>

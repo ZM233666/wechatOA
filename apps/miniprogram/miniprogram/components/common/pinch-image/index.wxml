@@ -14,7 +14,9 @@
       class="pinch-image__img"
       src="{{src}}"
       mode="{{mode}}"
+      webp="{{true}}"
       show-menu-by-longpress="{{showMenu}}"
+      bindload="onLoad"
       binderror="onError"
     ></image>
   </view>
@@ -32,7 +34,9 @@
       class="pinch-image__img"
       src="{{src}}"
       mode="{{mode}}"
+      webp="{{true}}"
       show-menu-by-longpress="{{showMenu}}"
+      bindload="onLoad"
       binderror="onError"
     ></image>
   </view>

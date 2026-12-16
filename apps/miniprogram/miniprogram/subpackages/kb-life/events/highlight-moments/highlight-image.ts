@@ -26,6 +26,21 @@ export function toGridThumbUrl(url: string): string {
   return `${value}${value.includes('?') ? '&' : '?'}variant=w360`;
 }
 
+/**
+ * 预览单张图片时请求高清原图：
+ * 对非预签名 URL（无 X-Amz-Signature）剥离 variant=w360/w720 缩略图参数。
+ */
+export function toOriginalImageUrl(url: string): string {
+  const value = (url || '').trim();
+  if (!value || value.indexOf('X-Amz-Signature=') >= 0) {
+    return value;
+  }
+  const cleaned = value
+    .replace(/([?&])variant=w(?:360|720)(?:&|$)/gi, (_, sep: string) => (sep === '?' ? '?' : '&'))
+    .replace(/[?&]$/, '');
+  return cleaned || value;
+}
+
 export function saveHighlightAlbumWarm(album: HighlightAlbumWarm): void {
   try {
     wx.setStorageSync(WARM_ALBUM_KEY, album);

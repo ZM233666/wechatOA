@@ -35,6 +35,9 @@ Component({
         y: Number(payload && payload.y) || 0,
       });
     },
+    onLoad() {
+      this.triggerEvent('load');
+    },
     onError() {
       this.triggerEvent('error');
     },
