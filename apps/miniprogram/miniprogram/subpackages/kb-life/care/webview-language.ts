@@ -52,3 +52,14 @@ export function webViewUrlOnHost(rawUrl: string, host: string, fallback: string)
   }
   return rawUrl.trim();
 }
+
+/** 附加一次性时间戳参数，绕过微信 WebView 对无 Cache-Control HTML 的启发式强缓存 */
+export function withWebViewCacheBust(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /[?&]_t=/.test(trimmed)) {
+    return trimmed;
+  }
+  const [withoutHash, hash] = trimmed.split('#');
+  const sep = withoutHash.includes('?') ? '&' : '?';
+  return `${withoutHash}${sep}_t=${Date.now()}${hash !== undefined ? `#${hash}` : ''}`;
+}

@@ -1,13 +1,15 @@
-/**
- * 临时版岗位机会：用 web-view 打开招聘列表。
- * 原小程序内页面保存在同目录 index.backup.ts.txt / index.backup.wxml.txt，
- * 恢复时分别覆盖 index.ts 与 index.wxml。样式仍在 index.wxss。
- */
+import { logWarn } from '../../../utils/logger';
+
 const OPEN_POSITIONS_URL =
   'https://knorr-bremse.tupu360.com/position/list?enter=menu&type=TOTALRUITMENT&lang=zh_CN';
 
 Page({
   data: {
     url: OPEN_POSITIONS_URL,
+  },
+
+  onWebViewError(event: WechatMiniprogram.WebviewError) {
+    logWarn('webview-open-positions', 'load error', event.detail);
+    wx.showToast({ title: '页面加载失败，请返回重试', icon: 'none' });
   },
 });

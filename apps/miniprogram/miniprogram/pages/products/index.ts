@@ -1,9 +1,9 @@
-/**
- * 临时版产品介绍：用 web-view 打开产品页。
- * 原小程序内页面保存在同目录 index.backup.ts.txt / index.backup.wxml.txt，
- * 恢复时分别覆盖 index.ts 与 index.wxml。样式仍在 index.wxss。
- */
-import { isLanguageOnlyNavigation, webViewUrlOnHost } from './webview-language';
+import {
+  isLanguageOnlyNavigation,
+  webViewUrlOnHost,
+  withWebViewCacheBust,
+} from './webview-language';
+import { logWarn } from '../../utils/logger';
 
 const PRODUCT_HOST = 'kb-rail-yrvnkhkr.sealosgzg.site';
 const PRODUCT_PORTFOLIO_URL =
@@ -20,8 +20,9 @@ Page({
 
   onLoad(query: Record<string, string | undefined>) {
     const requested = query.src ? decodeURIComponent(query.src) : '';
-    const url = webViewUrlOnHost(requested, PRODUCT_HOST, PRODUCT_PORTFOLIO_URL);
-    this.currentUrl = url;
+    const baseUrl = webViewUrlOnHost(requested, PRODUCT_HOST, PRODUCT_PORTFOLIO_URL);
+    const url = withWebViewCacheBust(baseUrl);
+    this.currentUrl = baseUrl;
     this.replacedLanguage = Boolean(requested);
     this.setData({ url });
   },
@@ -39,5 +40,10 @@ Page({
     wx.redirectTo({
       url: `${PAGE_PATH}?src=${encodeURIComponent(nextUrl)}`,
     });
+  },
+
+  onWebViewError(event: WechatMiniprogram.WebviewError) {
+    logWarn('webview-products', 'load error', event.detail);
+    wx.showToast({ title: '页面加载失败，请返回重试', icon: 'none' });
   },
 });

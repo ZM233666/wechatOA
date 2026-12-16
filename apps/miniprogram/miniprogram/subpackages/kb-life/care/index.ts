@@ -1,10 +1,10 @@
-/**
- * 临时版本地/全球关怀：用 web-view 打开本地活动页。
- * 原小程序内页面保存在同目录 index.backup.ts.txt / index.backup.wxml.txt，
- * 恢复时分别覆盖 index.ts 与 index.wxml。样式仍在 index.wxss。
- */
 import { rejectNonEmployeeAccess } from '../../../utils/identity-access';
-import { isLanguageOnlyNavigation, webViewUrlOnHost } from './webview-language';
+import {
+  isLanguageOnlyNavigation,
+  webViewUrlOnHost,
+  withWebViewCacheBust,
+} from './webview-language';
+import { logWarn } from '../../../utils/logger';
 
 const CARE_HOST = 'kb-china-vdfhyrjb.sealosgzg.site';
 const LOCAL_ACTIVITIES_URL =
@@ -24,8 +24,9 @@ Page({
       return;
     }
     const requested = query.src ? decodeURIComponent(query.src) : '';
-    const url = webViewUrlOnHost(requested, CARE_HOST, LOCAL_ACTIVITIES_URL);
-    this.currentUrl = url;
+    const baseUrl = webViewUrlOnHost(requested, CARE_HOST, LOCAL_ACTIVITIES_URL);
+    const url = withWebViewCacheBust(baseUrl);
+    this.currentUrl = baseUrl;
     this.replacedLanguage = Boolean(requested);
     this.setData({ url });
   },
@@ -43,5 +44,10 @@ Page({
     wx.redirectTo({
       url: `${PAGE_PATH}?src=${encodeURIComponent(nextUrl)}`,
     });
+  },
+
+  onWebViewError(event: WechatMiniprogram.WebviewError) {
+    logWarn('webview-care', 'load error', event.detail);
+    wx.showToast({ title: '页面加载失败，请返回重试', icon: 'none' });
   },
 });

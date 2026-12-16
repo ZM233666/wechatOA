@@ -1,2 +1,1 @@
-<!-- 临时版。原岗位机会页见 index.backup.wxml.txt -->
-<web-view src="{{url}}"></web-view>
+<web-view src="{{url}}" binderror="onWebViewError"></web-view>

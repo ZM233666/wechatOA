@@ -1,2 +1,1 @@
-<!-- 临时版。原本地/全球关怀页见 index.backup.wxml.txt -->
-<web-view wx:if="{{url}}" src="{{url}}" bindload="onWebViewLoad"></web-view>
+<web-view wx:if="{{url}}" src="{{url}}" bindload="onWebViewLoad" binderror="onWebViewError"></web-view>
