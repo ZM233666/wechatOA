@@ -1,7 +1,9 @@
 import { syncCustomTabBar } from '../../utils/custom-tab-bar';
 import {
   getStoredIdentityBinding,
+  initIdentityBinding,
   submitIdentityBinding,
+  type BindingVerifyMethod,
   type IdentityBindingRecord,
 } from '../../services/identity-binding.service';
 import {
@@ -17,6 +19,7 @@ import { fallbackImageUrl, formatDisplayDate } from '../../utils/format';
 import {
   isEmployeeIdentity,
   PROFILE_OPEN_IDENTITY_BINDING_KEY,
+  resolveIdentityAccessTier,
 } from '../../utils/identity-access';
 import { friendlyUnavailablePageData } from '../../utils/friendly-page-error';
 import { PRIVACY_NOTICE_DOC, type PrivacyNoticeDoc } from './privacy-notice.data';
@@ -27,8 +30,22 @@ import {
   type PersonalInfoListRow,
 } from './personal-info-list.data';
 
-function isCompanyEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+function isValidEntryDatePassword(value: string): boolean {
+  if (!/^\d{8}$/.test(value)) {
+    return false;
+  }
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(4, 6));
+  const day = Number(value.slice(6, 8));
+  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const date = new Date(year, month - 1, day);
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  );
 }
 
 type SettingView = 'main' | 'identity-binding' | 'privacy-notice' | 'personal-info-list';
@@ -50,10 +67,12 @@ Page({
     emptyDesc: '',
     errorText: '',
     bindSheetVisible: false,
-    bindCompanyEmail: '',
+    bindIdentifier: '',
+    bindVerifyMethod: '' as '' | BindingVerifyMethod,
+    bindMaskedEmail: '',
     bindVerificationCode: '',
-    bindCodeSent: false,
-    bindEmailError: '',
+    bindPassword: '',
+    bindError: '',
     privacyAgreed: false,
     privacyNotice: null as PrivacyNoticeDoc | null,
     privacyNoticeFromMain: false,
@@ -63,6 +82,8 @@ Page({
     personalInfoListRows: [] as PersonalInfoListRow[],
     identityBound: false,
     boundIdentity: null as IdentityBindingRecord | null,
+    showBoundEmail: false,
+    showBoundEmployeeNo: false,
     boundAtDisplay: '',
     bindSubmitting: false,
     identityBindingLoading: false,
@@ -100,10 +121,12 @@ Page({
     this.setData({
       settingView: 'identity-binding',
       navTitle: '身份绑定',
-      bindCompanyEmail: '',
+      bindIdentifier: '',
+      bindVerifyMethod: '',
+      bindMaskedEmail: '',
       bindVerificationCode: '',
-      bindCodeSent: false,
-      bindEmailError: '',
+      bindPassword: '',
+      bindError: '',
       privacyAgreed: false,
       bindSheetVisible: false,
     });
@@ -122,14 +145,21 @@ Page({
       this.setData({
         identityBound: false,
         boundIdentity: null,
+        showBoundEmail: false,
+        showBoundEmployeeNo: false,
         boundAtDisplay: '',
         showEmployeePrivacyNotice: false,
       });
       return;
     }
+    const isEmployee = resolveIdentityAccessTier(record) === 'employee';
+    const showBoundEmail = Boolean(record.hasCompanyEmail && record.companyEmail);
+    const showBoundEmployeeNo = Boolean(record.employeeNo && (isEmployee || !showBoundEmail));
     this.setData({
       identityBound: true,
       boundIdentity: record,
+      showBoundEmail,
+      showBoundEmployeeNo,
       boundAtDisplay: record.boundAt ? formatDisplayDate(record.boundAt) : '',
       bindSheetVisible: false,
       showEmployeePrivacyNotice: isEmployeeIdentity(),
@@ -156,7 +186,8 @@ Page({
   async loadProfile() {
     const stored = getStoredIdentityBinding();
     let keepContent = this.data.pageStatus === 'success';
-    if (!keepContent && stored?.displayName) {
+    const storedName = stored?.displayName || stored?.employeeNo || stored?.companyEmail || '';
+    if (!keepContent && storedName && stored) {
       keepContent = true;
       this.setData({
         pageStatus: 'success',
@@ -164,7 +195,7 @@ Page({
         showEmployeePrivacyNotice: isEmployeeIdentity(),
         user: {
           ...this.data.user,
-          name: stored.displayName,
+          name: storedName,
           titleCn: stored.roleLabel,
           department: stored.department,
         },
@@ -220,8 +251,12 @@ Page({
       settingView: 'main',
       navTitle: 'Setting',
       bindSheetVisible: false,
-      bindCompanyEmail: '',
-      bindEmailError: '',
+      bindIdentifier: '',
+      bindVerifyMethod: '',
+      bindMaskedEmail: '',
+      bindVerificationCode: '',
+      bindPassword: '',
+      bindError: '',
       privacyAgreed: false,
       privacyNoticeFromMain: false,
       showEmployeePrivacyNotice: isEmployeeIdentity(),
@@ -230,7 +265,7 @@ Page({
             pageStatus: 'success' as const,
             user: {
               ...this.data.user,
-              name: stored.displayName || stored.companyEmail,
+              name: stored.displayName || stored.employeeNo || stored.companyEmail,
               titleCn: stored.roleLabel,
               department: stored.department,
             },
@@ -279,8 +314,12 @@ Page({
     this.setData({
       settingView: 'identity-binding',
       navTitle: '身份绑定',
-      bindCompanyEmail: '',
-      bindEmailError: '',
+      bindIdentifier: '',
+      bindVerifyMethod: '',
+      bindMaskedEmail: '',
+      bindVerificationCode: '',
+      bindPassword: '',
+      bindError: '',
       privacyAgreed: false,
     });
     void this.loadIdentityBindingState();
@@ -292,9 +331,12 @@ Page({
     }
     this.setData({
       bindSheetVisible: true,
+      bindIdentifier: '',
+      bindVerifyMethod: '',
+      bindMaskedEmail: '',
       bindVerificationCode: '',
-      bindCodeSent: false,
-      bindEmailError: '',
+      bindPassword: '',
+      bindError: '',
       privacyAgreed: false,
     });
   },
@@ -302,9 +344,12 @@ Page({
   onCloseBindSheet() {
     this.setData({
       bindSheetVisible: false,
+      bindIdentifier: '',
+      bindVerifyMethod: '',
+      bindMaskedEmail: '',
       bindVerificationCode: '',
-      bindCodeSent: false,
-      bindEmailError: '',
+      bindPassword: '',
+      bindError: '',
       privacyAgreed: false,
     });
   },
@@ -312,59 +357,126 @@ Page({
   onTogglePrivacyAgree() {
     this.setData({
       privacyAgreed: !this.data.privacyAgreed,
-      bindEmailError: '',
+      bindError: '',
     });
   },
 
-  onBindEmailInput(event: WechatMiniprogram.Input) {
+  onBindIdentifierInput(event: WechatMiniprogram.Input) {
     this.setData({
-      bindCompanyEmail: event.detail.value,
+      bindIdentifier: event.detail.value,
+      bindVerifyMethod: '',
+      bindMaskedEmail: '',
       bindVerificationCode: '',
-      bindCodeSent: false,
-      bindEmailError: '',
+      bindPassword: '',
+      bindError: '',
+    });
+  },
+
+  onChangeBindIdentifier() {
+    if (this.data.bindSubmitting) {
+      return;
+    }
+    this.setData({
+      bindVerifyMethod: '',
+      bindMaskedEmail: '',
+      bindVerificationCode: '',
+      bindPassword: '',
+      bindError: '',
     });
   },
 
   onBindCodeInput(event: WechatMiniprogram.Input) {
     this.setData({
       bindVerificationCode: event.detail.value,
-      bindEmailError: '',
+      bindError: '',
     });
   },
 
-  async onSubmitBindEmail() {
+  onBindPasswordInput(event: WechatMiniprogram.Input) {
+    this.setData({
+      bindPassword: event.detail.value,
+      bindError: '',
+    });
+  },
+
+  async onSubmitBind() {
     if (!this.data.privacyAgreed) {
-      this.setData({ bindEmailError: '请先阅读并同意《个人信息保护告知书》' });
+      this.setData({ bindError: '请先阅读并同意《个人信息保护告知书》' });
       return;
     }
-    const email = this.data.bindCompanyEmail.trim();
-    if (!email) {
-      this.setData({ bindEmailError: '请输入登记邮箱' });
-      return;
-    }
-    if (!isCompanyEmail(email)) {
-      this.setData({ bindEmailError: '请输入有效的邮箱地址' });
+    const identifier = this.data.bindIdentifier.trim();
+    if (!identifier) {
+      this.setData({ bindError: '请输入工号或公司邮箱' });
       return;
     }
     if (this.data.bindSubmitting) {
       return;
     }
-    this.setData({ bindSubmitting: true, bindEmailError: '' });
+
+    const verifyMethod = this.data.bindVerifyMethod;
+    if (!verifyMethod) {
+      this.setData({ bindSubmitting: true, bindError: '' });
+      try {
+        const result = await initIdentityBinding(identifier);
+        this.setData({
+          bindVerifyMethod: result.verifyMethod,
+          bindMaskedEmail: result.maskedEmail || '',
+          bindVerificationCode: '',
+          bindPassword: '',
+          bindError: '',
+        });
+      } catch (error) {
+        this.setData({
+          bindError:
+            error instanceof RequestError ? error.message : '验证方式查询失败，请稍后重试',
+        });
+      } finally {
+        this.setData({ bindSubmitting: false });
+      }
+      return;
+    }
+
+    let code = '';
+    let password = '';
+    if (verifyMethod === 'EMAIL_CODE') {
+      code = this.data.bindVerificationCode.trim();
+      if (!code) {
+        this.setData({ bindError: '请输入邮箱验证码' });
+        return;
+      }
+    } else {
+      password = this.data.bindPassword.trim();
+      if (!password) {
+        this.setData({ bindError: '请输入入职日期，YYYYMMDD' });
+        return;
+      }
+      if (!isValidEntryDatePassword(password)) {
+        this.setData({ bindError: '密码格式错误，请输入8位入职日期（YYYYMMDD）' });
+        return;
+      }
+    }
+
+    this.setData({ bindSubmitting: true, bindError: '' });
     try {
-      const record = await submitIdentityBinding(
-        email,
-        this.data.bindVerificationCode.trim() || undefined,
-      );
+      const record = await submitIdentityBinding({
+        identifier,
+        verifyMethod,
+        code: verifyMethod === 'EMAIL_CODE' ? code : undefined,
+        password: verifyMethod === 'EMPLOYEE_PASSWORD' ? password : undefined,
+      });
       applyIdentityBindingToSession(record);
       this.applyIdentityBindingRecord(record);
       this.setData({
-        bindCompanyEmail: '',
+        bindIdentifier: '',
+        bindVerifyMethod: '',
+        bindMaskedEmail: '',
         bindVerificationCode: '',
-        bindCodeSent: false,
+        bindPassword: '',
+        bindError: '',
         pageStatus: 'success',
         user: {
           ...this.data.user,
-          name: record.displayName || record.companyEmail,
+          name: record.displayName || record.employeeNo || record.companyEmail,
           titleCn: record.roleLabel,
           department: record.department,
         },
@@ -375,14 +487,19 @@ Page({
       });
       void this.loadProfile();
     } catch (error) {
-      const codeRequired = error instanceof RequestError && error.code === 'CODE_REQUIRED';
+      const methodMismatch =
+        error instanceof RequestError && error.code === 'AUTH_METHOD_MISMATCH';
       this.setData({
-        bindEmailError: codeRequired
-          ? ''
-          : error instanceof RequestError
-            ? error.message
-            : '绑定失败，请稍后重试',
-        bindCodeSent: codeRequired || this.data.bindCodeSent,
+        bindError:
+          error instanceof RequestError ? error.message : '绑定失败，请稍后重试',
+        ...(methodMismatch
+          ? {
+              bindVerifyMethod: '',
+              bindMaskedEmail: '',
+              bindVerificationCode: '',
+              bindPassword: '',
+            }
+          : {}),
       });
     } finally {
       this.setData({ bindSubmitting: false });

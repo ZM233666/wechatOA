@@ -199,15 +199,6 @@ page {
   line-height: 1.55;
 }
 
-.privacy-notice__link {
-  display: inline-block;
-  margin-top: 12rpx;
-  font-size: 26rpx;
-  font-weight: 600;
-  color: #003b70;
-  line-height: 1.4;
-}
-
 .privacy-notice__agree {
   display: flex;
   flex-direction: row;
@@ -241,6 +232,18 @@ page {
   line-height: 1.45;
 }
 
+.privacy-notice__agree-link {
+  color: #003b70;
+  font-weight: 600;
+}
+
+.bind-panel__input-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 16rpx;
+}
+
 .bind-panel__input {
   height: 88rpx;
   padding: 0 24rpx;
@@ -249,6 +252,19 @@ page {
   border-radius: 16rpx;
   font-size: 30rpx;
   color: #111827;
+}
+
+.bind-panel__input--flex {
+  flex: 1;
+  min-width: 0;
+}
+
+.bind-panel__change {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #003b70;
+  padding: 12rpx 8rpx;
+  flex-shrink: 0;
 }
 
 .bind-panel__input--locked {

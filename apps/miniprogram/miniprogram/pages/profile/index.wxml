@@ -66,51 +66,77 @@
       </view>
 
       <view wx:if="{{bindSheetVisible}}" class="bind-panel">
-        <text class="bind-panel__title">输入登记邮箱</text>
-        <text class="bind-panel__subtitle">Enter your registered email to verify identity</text>
+        <text class="bind-panel__title">验证企业身份</text>
+        <text class="bind-panel__subtitle">Enter your employee ID or company email to verify identity</text>
         <view class="privacy-notice">
           <text class="privacy-notice__title">个人信息保护告知书</text>
           <text class="privacy-notice__body">绑定企业身份前，请阅读公司《KB Life微信小程序个人信息保护告知书》。我们会在必要范围内处理登记邮箱及身份验证信息，用于身份核验与权限控制。</text>
-          <text class="privacy-notice__link tap-feedback" catchtap="onOpenPrivacyNotice">查看全文 ›</text>
         </view>
-        <view class="privacy-notice__agree tap-feedback" bindtap="onTogglePrivacyAgree">
+        <view class="privacy-notice__agree" bindtap="onTogglePrivacyAgree">
           <view class="privacy-notice__check {{privacyAgreed ? 'privacy-notice__check--on' : ''}}">{{privacyAgreed ? '✓' : ''}}</view>
-          <text class="privacy-notice__agree-text">我已阅读并同意《KB Life微信小程序个人信息保护告知书》</text>
+          <view class="privacy-notice__agree-text">
+            <text>我已阅读并同意</text>
+            <text class="privacy-notice__agree-link tap-feedback" catchtap="onOpenPrivacyNotice">《KB Life微信小程序个人信息保护告知书》</text>
+          </view>
         </view>
-        <input
-          class="bind-panel__input {{bindCodeSent ? 'bind-panel__input--locked' : ''}} {{bindEmailError && !bindCodeSent ? 'bind-panel__input--error' : ''}}"
-          type="text"
-          disabled="{{bindCodeSent}}"
-          value="{{bindCompanyEmail}}"
-          placeholder="name@registered-email.com"
-          placeholder-class="bind-panel__placeholder"
-          confirm-type="done"
-          bindinput="onBindEmailInput"
-          bindconfirm="onSubmitBindEmail"
-        />
-        <view wx:if="{{bindCodeSent}}" class="bind-code">
-          <text class="bind-code__label">输入验证码</text>
-          <text class="bind-code__hint">验证码已发送到该邮箱</text>
+        <view class="bind-panel__input-row">
           <input
-            class="bind-panel__input bind-panel__code-input {{bindEmailError ? 'bind-panel__input--error' : ''}}"
+            class="bind-panel__input bind-panel__input--flex {{bindVerifyMethod ? 'bind-panel__input--locked' : ''}} {{bindError && !bindVerifyMethod ? 'bind-panel__input--error' : ''}}"
+            type="text"
+            disabled="{{bindVerifyMethod !== ''}}"
+            value="{{bindIdentifier}}"
+            placeholder="工号或公司邮箱"
+            placeholder-class="bind-panel__placeholder"
+            confirm-type="done"
+            bindinput="onBindIdentifierInput"
+            bindconfirm="onSubmitBind"
+          />
+          <text
+            wx:if="{{bindVerifyMethod}}"
+            class="bind-panel__change tap-feedback"
+            bindtap="onChangeBindIdentifier"
+          >修改</text>
+        </view>
+        <view wx:if="{{bindVerifyMethod === 'EMAIL_CODE'}}" class="bind-code">
+          <text class="bind-code__label">输入验证码</text>
+          <text class="bind-code__hint">{{bindMaskedEmail ? ('验证码已发送至 ' + bindMaskedEmail) : '验证码已发送到该邮箱'}}</text>
+          <input
+            class="bind-panel__input bind-panel__code-input {{bindError ? 'bind-panel__input--error' : ''}}"
             type="number"
             maxlength="8"
-            focus="{{bindCodeSent}}"
+            focus="{{bindVerifyMethod === 'EMAIL_CODE'}}"
             value="{{bindVerificationCode}}"
             placeholder="请输入邮箱验证码"
             placeholder-class="bind-panel__placeholder"
             confirm-type="done"
             bindinput="onBindCodeInput"
-            bindconfirm="onSubmitBindEmail"
+            bindconfirm="onSubmitBind"
           />
         </view>
-        <text wx:if="{{bindEmailError}}" class="bind-panel__error">{{bindEmailError}}</text>
+        <view wx:elif="{{bindVerifyMethod === 'EMPLOYEE_PASSWORD'}}" class="bind-code">
+          <text class="bind-code__label">输入密码</text>
+          <text class="bind-code__hint">请输入入职日期，YYYYMMDD</text>
+          <input
+            class="bind-panel__input bind-panel__code-input {{bindError ? 'bind-panel__input--error' : ''}}"
+            type="number"
+            password="{{true}}"
+            maxlength="8"
+            focus="{{bindVerifyMethod === 'EMPLOYEE_PASSWORD'}}"
+            value="{{bindPassword}}"
+            placeholder="请输入入职日期，YYYYMMDD"
+            placeholder-class="bind-panel__placeholder"
+            confirm-type="done"
+            bindinput="onBindPasswordInput"
+            bindconfirm="onSubmitBind"
+          />
+        </view>
+        <text wx:if="{{bindError}}" class="bind-panel__error">{{bindError}}</text>
         <view class="bind-panel__actions">
           <view class="bind-panel__btn bind-panel__btn--ghost tap-feedback" bindtap="onCloseBindSheet">取消</view>
           <view
             class="bind-panel__btn bind-panel__btn--primary {{bindSubmitting ? 'bind-panel__btn--disabled' : 'tap-feedback'}}"
-            bindtap="onSubmitBindEmail"
-          >{{bindSubmitting ? '提交中…' : (bindCodeSent ? '确认绑定' : '发送验证码')}}</view>
+            bindtap="onSubmitBind"
+          >{{bindSubmitting ? '提交中…' : (bindVerifyMethod ? '确认绑定' : '下一步')}}</view>
         </view>
       </view>
     </block>
@@ -123,9 +149,13 @@
         </view>
         <text class="identity-bound__hint">Identity linked to your company profile</text>
 
-        <view class="identity-bound__row">
+        <view wx:if="{{showBoundEmail}}" class="identity-bound__row">
           <text class="identity-bound__label">登记邮箱</text>
           <text class="identity-bound__value">{{boundIdentity.companyEmail}}</text>
+        </view>
+        <view wx:if="{{showBoundEmployeeNo}}" class="identity-bound__row">
+          <text class="identity-bound__label">工号</text>
+          <text class="identity-bound__value">{{boundIdentity.employeeNo}}</text>
         </view>
         <view class="identity-bound__row">
           <text class="identity-bound__label">姓名</text>

@@ -10,16 +10,34 @@ import {
   setTempBindToken,
 } from './auth-session';
 
+export type BindingVerifyMethod = 'EMAIL_CODE' | 'EMPLOYEE_PASSWORD';
+
 export type IdentityBindingRecord = {
   companyEmail: string;
+  employeeNo: string;
+  hasCompanyEmail: boolean;
+  authMethod: BindingVerifyMethod | '';
   boundAt: string;
   displayName: string;
   department: string;
   roleLabel: string;
 };
 
+export type IdentityBindInitResult = {
+  verifyMethod: BindingVerifyMethod;
+  identityType: string;
+  maskedEmail: string;
+  expiresIn: number | null;
+  expires_in?: number | null;
+  passwordHint?: string;
+  company: { code?: string; name?: string } | null;
+};
+
 type MiniSessionMe = {
   email: string;
+  username?: string;
+  hasCompanyEmail?: boolean;
+  authMethod?: string;
   identityType: string;
   company: { name?: string } | null;
   boundAt: string;
@@ -30,6 +48,13 @@ type MiniSessionMe = {
 
 const STORAGE_KEY = 'identityBindingRecord';
 
+function normalizeAuthMethod(raw: unknown): BindingVerifyMethod | '' {
+  if (raw === 'EMAIL_CODE' || raw === 'EMPLOYEE_PASSWORD') {
+    return raw;
+  }
+  return '';
+}
+
 export function getStoredIdentityBinding(): IdentityBindingRecord | null {
   try {
     const raw = wx.getStorageSync(STORAGE_KEY);
@@ -38,11 +63,17 @@ export function getStoredIdentityBinding(): IdentityBindingRecord | null {
     }
     const record = raw as Partial<IdentityBindingRecord>;
     const email = String(record.companyEmail ?? '').trim();
-    if (!email) {
+    const employeeNo = String(record.employeeNo ?? '').trim();
+    if (!email && !employeeNo) {
       return null;
     }
+    const hasCompanyEmail =
+      typeof record.hasCompanyEmail === 'boolean' ? record.hasCompanyEmail : Boolean(email);
     return {
       companyEmail: email,
+      employeeNo,
+      hasCompanyEmail,
+      authMethod: normalizeAuthMethod(record.authMethod),
       boundAt: String(record.boundAt ?? ''),
       displayName: String(record.displayName ?? ''),
       department: String(record.department ?? ''),
@@ -101,12 +132,19 @@ export async function fetchIdentityBindingFromServer(): Promise<IdentityBindingR
       return getStoredIdentityBinding();
     }
   }
-  if (!session.email) {
+  const email = String(session.email ?? '').trim();
+  const employeeNo = String(session.username ?? '').trim();
+  if (!email && !employeeNo) {
     clearIdentityBinding();
     return null;
   }
+  const hasCompanyEmail =
+    typeof session.hasCompanyEmail === 'boolean' ? session.hasCompanyEmail : Boolean(email);
   const record: IdentityBindingRecord = {
-    companyEmail: session.email,
+    companyEmail: email,
+    employeeNo,
+    hasCompanyEmail,
+    authMethod: normalizeAuthMethod(session.authMethod),
     boundAt: session.boundAt,
     displayName: session.displayName,
     department: session.department || session.company?.name || '',
@@ -117,7 +155,21 @@ export async function fetchIdentityBindingFromServer(): Promise<IdentityBindingR
 }
 
 /**
- * 提交公司邮箱绑定。发码只请求 email-code，由后端先检查邮箱再发信。
+ * 第一步：提交工号或邮箱，由后端判定验证方式（有公司邮箱则同步触发发码）。
+ */
+export async function initIdentityBinding(identifier: string): Promise<IdentityBindInitResult> {
+  return post<IdentityBindInitResult>(
+    API_ENDPOINTS.authBindInit,
+    {
+      identifier: identifier.trim(),
+    },
+    undefined,
+    { auth: false, timeout: 60_000 },
+  );
+}
+
+/**
+ * 兼容旧版调用：直接发送邮箱验证码。
  */
 export async function sendIdentityEmailCode(companyEmail: string): Promise<{
   expires_in: number;
@@ -133,21 +185,24 @@ export async function sendIdentityEmailCode(companyEmail: string): Promise<{
   );
 }
 
-export async function submitIdentityBinding(
-  companyEmail: string,
-  verificationCode?: string,
-): Promise<IdentityBindingRecord> {
-  const email = companyEmail.trim();
-  const code = verificationCode?.trim();
-  if (!code) {
-    await sendIdentityEmailCode(email);
-    throw new RequestError(
-      '验证码已发送，请输入邮箱验证码后完成绑定',
-      undefined,
-      undefined,
-      'CODE_REQUIRED',
-    );
+/**
+ * 第二步：根据后端判定的 verifyMethod 提交验证码或入职日期密码完成绑定。
+ */
+export async function submitIdentityBinding(params: {
+  identifier: string;
+  verifyMethod: BindingVerifyMethod;
+  code?: string;
+  password?: string;
+}): Promise<IdentityBindingRecord> {
+  const identifier = params.identifier.trim();
+  if (!identifier) {
+    throw new RequestError('请输入工号或公司邮箱', undefined, undefined, 'IDENTIFIER_REQUIRED');
   }
+  const payload =
+    params.verifyMethod === 'EMPLOYEE_PASSWORD'
+      ? { identifier, password: (params.password ?? '').trim() }
+      : { identifier, code: (params.code ?? '').trim() };
+
   let tempToken = getTempBindToken();
   if (!tempToken) {
     await loginMiniSession();
@@ -158,7 +213,7 @@ export async function submitIdentityBinding(
   }
   const session = await post<{ access: string; refresh: string }>(
     API_ENDPOINTS.authBind,
-    { email, code },
+    payload,
     { Authorization: `JWT ${tempToken}` },
     { auth: false },
   );

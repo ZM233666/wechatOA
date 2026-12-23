@@ -26,6 +26,8 @@ export interface ProfileField {
 
 interface MiniSessionProfileDto {
   email: string;
+  username?: string;
+  hasCompanyEmail?: boolean;
   identityType: string;
   company: { name?: string } | null;
   displayName: string;
@@ -47,11 +49,11 @@ export async function getProfile() {
   const authenticated = await ensureMiniSession();
   if (!authenticated) {
     const stored = getStoredIdentityBinding();
-    if (stored?.displayName || stored?.companyEmail) {
+    if (stored?.displayName || stored?.employeeNo || stored?.companyEmail) {
       return {
         user: {
           ...emptyUser,
-          name: stored.displayName || stored.companyEmail,
+          name: stored.displayName || stored.employeeNo || stored.companyEmail,
           titleCn: stored.roleLabel,
           department: stored.department,
           role: '',
@@ -76,7 +78,7 @@ export async function getProfile() {
     return {
       isLoggedIn: true,
       user: {
-        name: data.displayName,
+        name: data.displayName || data.username || data.email,
         titleCn: data.roleLabel || '',
         titleEn: '',
         department,

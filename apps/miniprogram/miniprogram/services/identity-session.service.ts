@@ -38,7 +38,7 @@ function buildSnapshot(binding: IdentityBindingRecord | null, ready: boolean): I
     ready,
     syncing: Boolean(identitySyncPromise),
     tier,
-    bound: Boolean(binding?.companyEmail),
+    bound: Boolean(binding?.companyEmail || binding?.employeeNo),
     binding,
   };
 }
@@ -46,7 +46,8 @@ function buildSnapshot(binding: IdentityBindingRecord | null, ready: boolean): I
 function identitySnapshotKey(binding: IdentityBindingRecord | null, ready: boolean): string {
   const tier = resolveIdentityAccessTier(binding);
   const email = binding?.companyEmail?.trim() ?? '';
-  return `${ready ? '1' : '0'}|${tier}|${email}`;
+  const employeeNo = binding?.employeeNo?.trim() ?? '';
+  return `${ready ? '1' : '0'}|${tier}|${employeeNo}|${email}`;
 }
 
 function publishSnapshot(binding: IdentityBindingRecord | null, ready: boolean): void {

@@ -20,8 +20,9 @@ function barMetrics(): { top: number; height: number } {
 function viewerLabel(): string {
   const record = getStoredIdentityBinding();
   const displayName = record?.displayName?.trim() ?? '';
+  const employeeNo = record?.employeeNo?.trim() ?? '';
   const emailName = record?.companyEmail?.split('@')[0]?.trim() ?? '';
-  const name = displayName || emailName;
+  const name = displayName || employeeNo || emailName;
   const now = new Date();
   const time = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
   return name ? `${name}  ${time}` : time;

@@ -13,6 +13,7 @@ export const API_ENDPOINTS = {
   authGuest: '/api/auth/guest/',
   authRefresh: '/api/auth/refresh/',
   authEmailCode: '/api/auth/email-code/',
+  authBindInit: '/api/auth/bind/init/',
   authBind: '/api/auth/bind/',
   miniappSessionMe: '/api/miniapp/session/me/',
   get health() {
