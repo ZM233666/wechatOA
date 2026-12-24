@@ -1,5 +1,7 @@
 import { getCurrentEnvVersion } from '../config/env';
-import { IMAGE_FALLBACK } from '../utils/format';
+
+/** 默认灰色人形头像（本地包内资源） */
+export const DEFAULT_USER_AVATAR = '/assets/images/profile/avatar-visitor.png';
 
 /** 本地缓存的微信头像（登录接口 / chooseAvatar 写入） */
 export const WECHAT_USER_AVATAR_STORAGE_KEY = 'wechatUserAvatarUrl';
@@ -53,7 +55,7 @@ export function pickUserDisplayAvatar(profileAvatarUrl: string, weChatAvatarUrl?
   if (getCurrentEnvVersion() === 'develop' && profile) {
     return profile;
   }
-  return wechat || profile || IMAGE_FALLBACK;
+  return wechat || profile || DEFAULT_USER_AVATAR;
 }
 
 /** 登录 / 身份绑定成功后由后端下发的微信头像 URL */

@@ -14,8 +14,9 @@ import {
   getProfile,
   type ProfileUser,
 } from '../../services/profile.service';
+import { DEFAULT_USER_AVATAR } from '../../services/wechat-user.service';
 import { RequestError } from '../../types/api';
-import { fallbackImageUrl, formatDisplayDate } from '../../utils/format';
+import { formatDisplayDate } from '../../utils/format';
 import {
   isEmployeeIdentity,
   PROFILE_OPEN_IDENTITY_BINDING_KEY,
@@ -60,7 +61,7 @@ Page({
       titleEn: '',
       department: '',
       role: '',
-      avatar: '',
+      avatar: DEFAULT_USER_AVATAR,
     } as ProfileUser,
     pageStatus: 'loading' as 'loading' | 'success' | 'empty' | 'error',
     emptyTitle: '',
@@ -508,13 +509,13 @@ Page({
 
   onAvatarError() {
     const { user } = this.data;
-    if (!user) {
+    if (!user || user.avatar === DEFAULT_USER_AVATAR) {
       return;
     }
     this.setData({
       user: {
         ...user,
-        avatar: fallbackImageUrl(user.avatar),
+        avatar: DEFAULT_USER_AVATAR,
       },
     });
   },
