@@ -62,19 +62,30 @@ async function getGuestProbeToken(): Promise<string> {
 async function campusGet<T>(
   endpoint: string,
   params: Record<string, string | number | undefined>,
+  timeout?: number,
 ): Promise<T> {
   const query = await withIdentityQuery(params);
   const stored = getAccessToken();
   if (!stored) {
-    return get<T>(endpoint, query, { Authorization: `Bearer ${await getGuestProbeToken()}` });
+    return get<T>(
+      endpoint,
+      query,
+      { Authorization: `Bearer ${await getGuestProbeToken()}` },
+      timeout,
+    );
   }
   try {
-    return await get<T>(endpoint, query);
+    return await get<T>(endpoint, query, undefined, timeout);
   } catch (error) {
     if (!isIdentityAuthError(error)) {
       throw error;
     }
-    return get<T>(endpoint, query, { Authorization: `Bearer ${await getGuestProbeToken()}` });
+    return get<T>(
+      endpoint,
+      query,
+      { Authorization: `Bearer ${await getGuestProbeToken()}` },
+      timeout,
+    );
   }
 }
 import type { InsightReportView } from './services.service';
@@ -493,7 +504,7 @@ export async function getCampusMap(
         title: string;
         coverImage?: ImageResource;
       }>;
-    }>(API_ENDPOINTS.kbLifeCampusMap, { location });
+    }>(API_ENDPOINTS.kbLifeCampusMap, { location }, 90_000);
     return {
       title: data.title,
       image: toAssetUrl(data.image),

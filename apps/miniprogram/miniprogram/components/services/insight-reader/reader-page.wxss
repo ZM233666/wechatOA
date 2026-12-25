@@ -226,7 +226,7 @@
   box-sizing: border-box;
 }
 
-.reader-page__sheet-stage pinch-image {
+.reader-page__pinch {
   width: 100%;
   height: 100%;
   display: block;
@@ -258,6 +258,64 @@
 }
 
 .reader-page__image-status {
-  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-  padding: 24rpx; box-sizing: border-box; color: #64748b; font-size: 26rpx; text-align: center;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40rpx;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.reader-page__loader {
+  width: 68%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.reader-page__loader-bar {
+  height: 16rpx;
+  border-radius: 999rpx;
+  background: rgba(138, 111, 74, 0.16);
+  animation: reader-page-pulse 1400ms ease-in-out infinite;
+}
+
+.reader-page__loader-bar--lg {
+  width: 100%;
+}
+
+.reader-page__loader-bar--md {
+  width: 78%;
+  animation-delay: 160ms;
+}
+
+.reader-page__loader-bar--sm {
+  width: 54%;
+  animation-delay: 320ms;
+}
+
+.reader-page__loader-text {
+  margin-top: 12rpx;
+  color: #8c7a62;
+  font-size: 24rpx;
+  letter-spacing: 2rpx;
+}
+
+.reader-page__error-text {
+  color: #6b5d4d;
+  font-size: 26rpx;
+  line-height: 1.6;
+}
+
+@keyframes reader-page-pulse {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.92;
+  }
 }

@@ -5,8 +5,17 @@
   style="{{fillParent === false ? ('height:' + readerHeight + 'px;') : ''}}--header-inset: {{headerInset}}px;"
 >
   <empty-state wx:if="{{pageStatus === 'loading'}}" title="{{isMapMode ? '正在打开园区地图' : (isBookMode ? '正在打开刊物' : '正在打开报告')}}"></empty-state>
-  <view wx:elif="{{pageStatus === 'empty'}}" class="insight-reader__error" bindtap="onClose">
-    <empty-state title="{{emptyTitle || '更多内容，即将与你分享'}}" description="{{emptyDesc}}"></empty-state>
+  <view wx:elif="{{pageStatus === 'empty'}}" class="insight-reader__error">
+    <view class="insight-reader__chrome insight-reader__chrome--top" style="top: {{chromeTop}}px;">
+      <view class="insight-reader__leading">
+        <view class="insight-reader__btn tap-feedback" bindtap="onClose">
+          <text class="insight-reader__btn-text">✕</text>
+        </view>
+      </view>
+    </view>
+    <view class="insight-reader__error-body" bindtap="onRetryLoad">
+      <empty-state title="{{emptyTitle || '暂无内容'}}" description="{{emptyDesc || '点击重试'}}"></empty-state>
+    </view>
   </view>
 
   <block wx:elif="{{pageStatus === 'success' && report}}">
@@ -36,45 +45,56 @@
 
       <view wx:if="{{isBookMode}}" class="book-stage">
         <view class="book-stage__glow"></view>
-        <view class="book-shell {{flipping ? 'book-shell--flipping' : ''}}">
+        <!-- 手势绑在静止的 book-shell 上；3 槽位 wx:key="id" 原地复用已解码页面，翻页起止均 0 解码 -->
+        <view
+          class="book-shell {{flipping ? 'book-shell--flipping' : ''}}"
+          data-gesture="{{bookGesture}}"
+          change:data-gesture="{{book.syncProps}}"
+          bindtouchstart="{{book.touchStart}}"
+          bindtouchmove="{{book.touchMove}}"
+          bindtouchend="{{book.touchEnd}}"
+          bindtouchcancel="{{book.touchCancel}}"
+        >
           <view class="book-shell__spine"></view>
           <view class="book-shell__edge book-shell__edge--right"></view>
 
-          <view class="book-leaf book-leaf--under">
-            <reader-page page="{{underPage}}" catch-move="{{true}}"></reader-page>
-            <view
-              class="book-leaf__shade {{flipDirection ? 'book-leaf__shade--on' : ''}} {{flipDirection === 'prev' ? 'book-leaf__shade--prev' : ''}}"
-            ></view>
-          </view>
-
-          <!-- 手势绑在翻页叶上，WXS 直接改 transform -->
           <view
-            class="book-leaf book-leaf--flip {{bookSwapMask ? 'book-leaf--swap-mask' : ''}} {{flipping && flipDirection === 'next' ? 'book-leaf--exit-next' : ''}} {{flipping && flipDirection === 'prev' ? 'book-leaf--enter-prev' : ''}}"
-            data-gesture="{{bookGesture}}"
-            change:data-gesture="{{book.syncProps}}"
-            bindtouchstart="{{book.touchStart}}"
-            bindtouchmove="{{book.touchMove}}"
-            bindtouchend="{{book.touchEnd}}"
-            bindtouchcancel="{{book.touchCancel}}"
+            wx:for="{{bookSlots}}"
+            wx:key="id"
+            class="book-leaf book-slot--{{item.role}} {{flipping && flipDirection === 'next' && item.role === 'current' ? 'book-leaf--exit-next' : ''}} {{flipping && flipDirection === 'next' && item.role === 'next' ? 'book-leaf--under-reveal' : ''}} {{flipping && flipDirection === 'prev' && item.role === 'prev' ? 'book-leaf--enter-prev' : ''}} {{flipping && flipDirection === 'prev' && item.role === 'current' ? 'book-leaf--under-cover' : ''}}"
           >
+            <view class="book-leaf__cast book-cast--{{item.role}}"></view>
             <view class="book-leaf__hinge">
               <view class="book-leaf__face book-leaf__face--front">
-                <reader-page page="{{flipLeafPage || currentPage}}" catch-move="{{true}}" bind:zoomchange="onPageZoom"></reader-page>
-                <view class="book-leaf__curl"></view>
-                <view class="book-leaf__sheen"></view>
+                <reader-page
+                  page="{{item.page}}"
+                  catch-move="{{false}}"
+                  data-role="{{item.role}}"
+                  bind:zoomchange="onPageZoom"
+                ></reader-page>
+                <view
+                  class="book-leaf__shade book-shade--{{item.role}} {{flipping && flipDirection === 'next' && item.role === 'next' ? 'book-leaf__shade--reveal' : ''}} {{flipping && flipDirection === 'prev' && item.role === 'current' ? 'book-leaf__shade--cover' : ''}}"
+                ></view>
+                <view class="book-leaf__curl book-curl--{{item.role}}"></view>
+                <view class="book-leaf__sheen book-sheen--{{item.role}}"></view>
               </view>
               <view class="book-leaf__face book-leaf__face--back" aria-hidden="true">
                 <view class="book-leaf__back-paper">
+                  <view class="book-leaf__back-gutter"></view>
                   <view class="book-leaf__back-line"></view>
+                  <view class="book-leaf__back-line book-leaf__back-line--mid"></view>
                   <view class="book-leaf__back-line book-leaf__back-line--short"></view>
+                  <view class="book-leaf__back-line"></view>
+                  <view class="book-leaf__back-line book-leaf__back-line--mid"></view>
                 </view>
+                <view class="book-leaf__back-shade book-back-shade--{{item.role}}"></view>
               </view>
             </view>
           </view>
         </view>
 
         <view class="book-hint" wx:if="{{pages.length > 1 && !flipping && current === 0}}">
-          <text class="book-hint__text">左右滑动翻页</text>
+          <text class="book-hint__text">滑动或轻点左右边缘翻页</text>
         </view>
       </view>
 
@@ -118,7 +138,12 @@
         <text class="insight-reader__meta">{{current + 1}} / {{pages.length}}</text>
         <text wx:if="{{isBookMode && report.title}}" class="insight-reader__title">{{report.title}}</text>
       </view>
-      <scroll-view scroll-x class="insight-reader__thumbs" enable-flex="{{true}}">
+      <scroll-view
+        scroll-x
+        class="insight-reader__thumbs"
+        scroll-left="{{thumbScrollLeft}}"
+        scroll-with-animation="{{true}}"
+      >
         <view
           class="insight-reader__thumb tap-feedback {{current === index ? 'insight-reader__thumb--active' : ''}}"
           wx:for="{{pages}}"

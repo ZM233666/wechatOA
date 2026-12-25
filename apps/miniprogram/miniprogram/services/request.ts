@@ -54,11 +54,26 @@ function compactRequestData(
 }
 
 function buildHeader(customHeader?: Record<string, string>, auth = true): Record<string, string> {
-  return {
+  const header: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(auth ? buildAuthorizationHeader() : {}),
     ...customHeader,
   };
+  if (auth) {
+    const authHeader = buildAuthorizationHeader();
+    if (authHeader.Authorization) {
+      header.Authorization = authHeader.Authorization;
+    }
+  }
+  return header;
+}
+
+function withoutAuthorization(header?: Record<string, string>): Record<string, string> | undefined {
+  if (!header) {
+    return header;
+  }
+  const next = { ...header };
+  delete next.Authorization;
+  return next;
 }
 
 function isSuccessStatus(statusCode: number): boolean {
@@ -227,7 +242,10 @@ function executeRequest<T>(options: RequestOptions, retried: boolean): Promise<T
               }
               clearAuthSession();
               if (auth && hadAuthHeader) {
-                executeRequest<T>({ ...options, auth: false }, true).then(resolve, reject);
+                executeRequest<T>(
+                  { ...options, auth: false, header: withoutAuthorization(options.header) },
+                  true,
+                ).then(resolve, reject);
                 return;
               }
               reject(new RequestError(message, statusCode, responseData, code));

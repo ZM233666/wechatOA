@@ -157,12 +157,16 @@ Page({
   onYearChange(event: WechatMiniprogram.PickerChange) {
     const yearIndex = Number(event.detail.value);
     const selectedYear = this.data.yearOptions[yearIndex] || 'All';
-    const displayItems = filterByYear(this.allItems, selectedYear);
+    const allItems = this.allItems as WetalkListItem[];
+    const displayItems = filterByYear<WetalkListItem>(allItems, selectedYear);
     this.setData({
       yearIndex,
       selectedYear,
       displayItems,
       pageStatus: displayItems.length ? 'success' : 'empty',
+      ...(displayItems.length
+        ? { emptyTitle: '', emptyDesc: '' }
+        : { emptyTitle: '当前年份没有可展示的内容', emptyDesc: '换一个年份再看看', errorText: '' }),
     });
   },
 
@@ -170,7 +174,8 @@ Page({
     const id = String(event.currentTarget.dataset.id || '');
     const type = String(event.currentTarget.dataset.type || 'news');
     if (!id) return;
-    const item = this.allItems.find(value => value.id === id && value.type === type);
+    const allItems = this.allItems as WetalkListItem[];
+    const item = allItems.find((value: WetalkListItem) => value.id === id && value.type === type);
     if (item?.type === 'emagazine' || item?.kind === 'pdf') {
       const readerType = item.type === 'emagazine' ? 'emagazine' : 'news';
       this.setData({ readerVisible: true, readerIssueId: `${readerType}:${id}` });

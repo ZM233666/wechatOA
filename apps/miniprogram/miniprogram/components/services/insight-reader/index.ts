@@ -4,8 +4,9 @@ import {
   type InsightReportView,
 } from '../../../services/services.service';
 import { getCampusMapAsReport, getWetalkIssueAsReport } from '../../../services/kb-life.service';
+import { prefetchWetalkReaderImages } from '../../../services/wetalk.service';
 import { friendlyUnavailablePageData, logPageLoadIssue } from '../../../utils/friendly-page-error';
-import { handleIdentityAccessFailure } from '../../../utils/identity-access';
+import { handleIdentityAccessFailure, isIdentityAuthError } from '../../../utils/identity-access';
 
 type ReaderPage = InsightReportPageView & { thumbLabel: string };
 
@@ -68,9 +69,88 @@ function isPdfUrl(url: string): boolean {
   return /\.pdf$/i.test(path);
 }
 
-const FLIP_ANIM_MS = 400;
-/** 遮罩换页时等一帧再露出顶层，避免底层先换成下一页被看见 */
-const FLIP_SWAP_FRAME_MS = 24;
+const FLIP_ANIM_MS = 420;
+/** 预留视图层尾帧裕量，避免 JS 定时器提前抢跑打断最后一帧 */
+const FLIP_TAIL_BUFFER_MS = 28;
+/** 翻页落定后错峰后台挂载新边缘页，确保落定帧 0 解码 */
+const SLOT_DEFER_MS = 50;
+
+interface BookSlot {
+  id: string;
+  role: 'prev' | 'current' | 'next';
+  page: ReaderPage;
+}
+
+function buildBookSlots(
+  pages: ReaderPage[],
+  current: number,
+  options?: {
+    overridePrevIndex?: number;
+    overrideNextIndex?: number;
+    omitPrev?: boolean;
+    omitNext?: boolean;
+  },
+): BookSlot[] {
+  const slots: BookSlot[] = [];
+  const prevIdx =
+    typeof options?.overridePrevIndex === 'number' ? options.overridePrevIndex : current - 1;
+  const nextIdx =
+    typeof options?.overrideNextIndex === 'number' ? options.overrideNextIndex : current + 1;
+  if (!options?.omitPrev && prevIdx >= 0 && prevIdx < pages.length && prevIdx !== current) {
+    const page = pages[prevIdx];
+    slots.push({ id: page.id, role: 'prev', page });
+  }
+  if (current >= 0 && current < pages.length) {
+    const page = pages[current];
+    slots.push({ id: page.id, role: 'current', page });
+  }
+  if (
+    !options?.omitNext &&
+    nextIdx >= 0 &&
+    nextIdx < pages.length &&
+    nextIdx !== current &&
+    nextIdx !== prevIdx
+  ) {
+    const page = pages[nextIdx];
+    slots.push({ id: page.id, role: 'next', page });
+  }
+  return slots;
+}
+
+function measureStageMetrics(headerInset: number): {
+  stageWidth: number;
+  stageHeight: number;
+  stageTop: number;
+} {
+  const windowInfo = wx.getWindowInfo();
+  const stageWidth = Math.max(Math.floor(windowInfo.windowWidth || 375), 240);
+  const stageHeight = Math.max(Math.floor((windowInfo.windowHeight || 667) - headerInset - 96), 280);
+  return {
+    stageWidth,
+    stageHeight,
+    stageTop: Math.max(Math.floor(headerInset), 0),
+  };
+}
+
+/** 计算让当前高亮缩略图平滑居中的 scroll-left（px） */
+function computeThumbScrollLeft(current: number, total: number): number {
+  if (total <= 1) {
+    return 0;
+  }
+  const windowWidth = Math.max(wx.getWindowInfo().windowWidth || 375, 240);
+  const rpxToPx = windowWidth / 750;
+  const thumbW = 96 * rpxToPx;
+  const gap = 14 * rpxToPx;
+  const step = thumbW + gap;
+  const containerW = Math.max(windowWidth - 48 * rpxToPx, thumbW);
+  const contentW = total * thumbW + Math.max(total - 1, 0) * gap;
+  const maxScroll = Math.max(contentW - containerW, 0);
+  if (maxScroll <= 0) {
+    return 0;
+  }
+  const target = current * step + thumbW / 2 - containerW / 2;
+  return Math.round(Math.max(0, Math.min(target, maxScroll)));
+}
 
 Component({
   options: {
@@ -136,21 +216,21 @@ Component({
     isMapMode: false,
     isBookMode: false,
     hideDock: false,
-    currentPage: null as ReaderPage | null,
-    underPage: null as ReaderPage | null,
-    /** 参与 3D 动效的页（向前翻为当前页，向后翻为即将盖回的上页） */
-    flipLeafPage: null as ReaderPage | null,
+    /** 3 槽位滑窗 [prev, current, next]，靠 wx:key="id" 原地复用已解码页面 */
+    bookSlots: [] as BookSlot[],
     flipping: false,
     flipDirection: '' as '' | 'next' | 'prev',
-    /** 向前翻页落定：先藏起顶层叶再复位 transform，避免 -92° 弹回闪烁 */
-    bookSwapMask: false,
     bookEntered: false,
     pageZoomed: false,
+    thumbScrollLeft: 0,
     bookGesture: {
       canPrev: false,
       canNext: false,
       resetToken: 0,
       zoomed: false,
+      stageWidth: 375,
+      stageHeight: 560,
+      stageTop: 64,
     },
   },
 
@@ -158,18 +238,21 @@ Component({
     attached() {
       this.refreshLayout();
     },
+    detached() {
+      this.clearSlotDeferTimer();
+    },
   },
 
   observers: {
     // 不要把会在 refreshLayout/loadReport 里 setData 的字段放进依赖，否则会死循环卡死模拟器
     'visible, reportId, source'(visible: boolean, reportId: string) {
       if (!visible) {
+        this.clearSlotDeferTimer();
         (this as WechatMiniprogram.Component.TrivialInstance & { _loadingReportId?: string })._loadingReportId =
           '';
         this.setData({
           flipping: false,
           flipDirection: '',
-          bookSwapMask: false,
           bookEntered: false,
           shareSheetVisible: false,
         });
@@ -301,22 +384,23 @@ Component({
             isMapMode,
             isBookMode,
             hideDock: isMapMode && pages.length <= 1,
-            currentPage: pages[0],
-            underPage: pages[1] || pages[0],
-            flipLeafPage: pages[0],
+            bookSlots: buildBookSlots(pages, 0),
             flipping: false,
             flipDirection: '',
             bookEntered: false,
             pageZoomed: false,
+            thumbScrollLeft: 0,
             bookGesture: {
               canPrev: false,
               canNext,
-              resetToken: 1,
+              resetToken: (this.data.bookGesture?.resetToken || 0) + 1,
               zoomed: false,
+              ...measureStageMetrics(this.data.headerInset || 64),
             },
           },
           () => {
             self._loadingReportId = '';
+            this.prefetchNeighborPages(0);
             if (isBookMode) {
               setTimeout(() => this.setData({ bookEntered: true }), 20);
             }
@@ -326,9 +410,6 @@ Component({
                 imageUrl: shareImage,
                 path: `/subpackages/services/insights/reader?id=${encodeURIComponent(report.id)}`,
               });
-              if (shareIsPdf) {
-                this.prepareInsightPdf(pdfUrl);
-              }
             }
           },
         );
@@ -348,101 +429,150 @@ Component({
           this.triggerEvent('close');
           return;
         }
-        this.setData(friendlyUnavailablePageData());
+        const needBind = error instanceof Error && /尚未完成身份绑定|NEED_BIND/.test(error.message);
+        this.setData(
+          friendlyUnavailablePageData(
+            needBind
+              ? { title: '需要重新绑定身份', description: '当前微信尚未绑定，请到 Setting 完成绑定' }
+              : isIdentityAuthError(error)
+                ? { title: '登录状态已失效', description: '点击重新打开刊物' }
+                : { description: '点击重试' },
+          ),
+        );
       }
     },
 
+    prefetchNeighborPages(current: number) {
+      const pages = this.data.pages || [];
+      if (!pages.length) {
+        return;
+      }
+      const candidates = [current + 1, current + 2, current - 1]
+        .filter((index) => index >= 0 && index < pages.length)
+        .map((index) => pages[index])
+        .filter((page): page is ReaderPage => Boolean(page?.protectedImage && page?.coverImage))
+        .map((page) => String(page.coverImage || ''));
+      if (candidates.length) {
+        prefetchWetalkReaderImages(candidates);
+      }
+    },
+
+    clearSlotDeferTimer() {
+      const self = this as WechatMiniprogram.Component.TrivialInstance & {
+        _slotDeferTimer?: number;
+      };
+      if (self._slotDeferTimer) {
+        clearTimeout(self._slotDeferTimer);
+        self._slotDeferTimer = 0;
+      }
+    },
+
+    buildBookGesture(options: {
+      canPrev: boolean;
+      canNext: boolean;
+      resetToken: number;
+      zoomed?: boolean;
+    }) {
+      return {
+        canPrev: options.canPrev,
+        canNext: options.canNext,
+        resetToken: options.resetToken,
+        zoomed: Boolean(options.zoomed),
+        ...measureStageMetrics(this.data.headerInset || 64),
+      };
+    },
+
     syncNav(current: number) {
+      this.clearSlotDeferTimer();
       const total = this.data.pages.length;
       const safe = Math.max(0, Math.min(current, total - 1));
-      const currentPage = this.data.pages[safe] || null;
-      const underPage =
-        this.data.pages[Math.min(safe + 1, total - 1)] || currentPage;
       const canPrev = safe > 0;
       const canNext = safe < total - 1;
       this.setData({
         current: safe,
         canPrev,
         canNext,
-        currentPage,
-        underPage,
-        flipLeafPage: currentPage,
+        bookSlots: buildBookSlots(this.data.pages, safe),
         flipping: false,
         flipDirection: '',
         pageZoomed: false,
-        bookGesture: {
+        thumbScrollLeft: computeThumbScrollLeft(safe, total),
+        bookGesture: this.buildBookGesture({
           canPrev,
           canNext,
           resetToken: (this.data.bookGesture?.resetToken || 0) + 1,
           zoomed: false,
-        },
+        }),
       });
+      this.prefetchNeighborPages(safe);
     },
 
-  /**
-   * 翻页落定：向前翻结束时顶层叶在 -92°，须先遮罩藏叶、换正面内容并复位 transform，再露出；
-   * 向后翻结束时叶已在 0°，只同步索引并尽量不改 flipLeafPage 以免重载图片。
-   */
+    /**
+     * 翻页落定：靠 wx:key="id" 原地复用已解码好的前/当前页（0 解码、0 闪烁），
+     * 视野外新的一页延后 SLOT_DEFER_MS 错峰挂载并预热，彻底消除落定帧卡顿。
+     */
     async finalizeBookFlip(
       targetIndex: number,
-      options: { direction: 'next' | 'prev' },
+      options: { direction: 'next' | 'prev'; duration?: number; fromIndex: number },
     ) {
       if (targetIndex < 0 || targetIndex >= this.data.pages.length) {
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, FLIP_ANIM_MS));
+      const waitMs =
+        (typeof options.duration === 'number' && options.duration > 0
+          ? options.duration
+          : FLIP_ANIM_MS) + FLIP_TAIL_BUFFER_MS;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
       const total = this.data.pages.length;
       const safe = Math.max(0, Math.min(targetIndex, total - 1));
-      const currentPage = this.data.pages[safe] || null;
-      const underPage =
-        this.data.pages[Math.min(safe + 1, total - 1)] || currentPage;
       const canPrev = safe > 0;
       const canNext = safe < total - 1;
       const resetToken = this.data.bookGesture?.resetToken || 0;
-      const gesture = {
+      const gesture = this.buildBookGesture({
         canPrev,
         canNext,
         resetToken: resetToken + 1,
         zoomed: false,
-      };
+      });
 
-      if (options.direction === 'next') {
-        this.setData({
-          current: safe,
-          canPrev,
-          canNext,
-          currentPage,
-          flipLeafPage: currentPage,
-          flipping: false,
-          flipDirection: '',
-          bookSwapMask: true,
-          pageZoomed: false,
-          bookGesture: gesture,
-        });
-        await new Promise((resolve) => setTimeout(resolve, FLIP_SWAP_FRAME_MS));
-        this.setData({
-          underPage,
-          bookSwapMask: false,
-        });
-        return;
-      }
+      const isAdjacent = Math.abs(safe - options.fromIndex) === 1;
+      // 第 1 阶段：只把刚参与翻页的已有页面原地切换角色，绝不在此帧新建组件或解码新图
+      const immediateSlots = isAdjacent
+        ? buildBookSlots(this.data.pages, safe, {
+            omitNext: options.direction === 'next',
+            omitPrev: options.direction === 'prev',
+          })
+        : buildBookSlots(this.data.pages, safe);
 
-      const settle: Record<string, unknown> = {
+      this.setData({
         current: safe,
         canPrev,
         canNext,
-        currentPage,
-        underPage,
-        pageZoomed: false,
+        bookSlots: immediateSlots,
         flipping: false,
         flipDirection: '',
-        bookSwapMask: false,
+        pageZoomed: false,
+        thumbScrollLeft: computeThumbScrollLeft(safe, total),
         bookGesture: gesture,
+      });
+
+      // 第 2 阶段：UI 静止后再错峰补挂视野外的新边缘页并静默预取相邻页
+      this.clearSlotDeferTimer();
+      const self = this as WechatMiniprogram.Component.TrivialInstance & {
+        _slotDeferTimer?: number;
       };
-      if (this.data.flipLeafPage?.id !== currentPage?.id) {
-        settle.flipLeafPage = currentPage;
-      }
-      this.setData(settle);
+      self._slotDeferTimer = setTimeout(() => {
+        self._slotDeferTimer = 0;
+        if (this.data.current !== safe || this.data.flipping) {
+          return;
+        }
+        if (isAdjacent) {
+          this.setData({
+            bookSlots: buildBookSlots(this.data.pages, safe),
+          });
+        }
+        this.prefetchNeighborPages(safe);
+      }, SLOT_DEFER_MS) as unknown as number;
     },
 
     onSwiperChange(event: WechatMiniprogram.SwiperChange) {
@@ -487,124 +617,89 @@ Component({
       this.syncNav(this.data.current + 1);
     },
 
-    onBookFlipProgress(payload: { progress?: number; direction?: string }) {
-      const progress = Number(payload?.progress) || 0;
-      if (progress <= 0.02) {
-        if (this.data.flipDirection) {
-          this.setData({ flipDirection: '' });
-        }
-        return;
-      }
+    onBookFlipCommit(payload: { direction?: string; duration?: number }) {
+      this.clearSlotDeferTimer();
+      const fromIndex = this.data.current;
       const direction = payload?.direction === 'prev' ? 'prev' : 'next';
-      if (this.data.flipDirection !== direction) {
-        this.applyBookDragLayers(direction);
-      }
-    },
-
-    applyBookDragLayers(direction: 'next' | 'prev') {
-      if (direction === 'next') {
-        const idx = this.data.current + 1;
+      const target = direction === 'next' ? fromIndex + 1 : fromIndex - 1;
+      if (target < 0 || target >= this.data.pages.length) {
         this.setData({
-          flipDirection: 'next',
-          flipLeafPage: this.data.currentPage,
-          underPage: this.data.pages[idx] || this.data.currentPage,
+          bookGesture: this.buildBookGesture({
+            canPrev: this.data.canPrev,
+            canNext: this.data.canNext,
+            resetToken: (this.data.bookGesture?.resetToken || 0) + 1,
+            zoomed: this.data.pageZoomed,
+          }),
         });
         return;
       }
-      const idx = this.data.current - 1;
-      const prevPage = this.data.pages[idx];
-      if (!prevPage) {
-        return;
-      }
-      this.setData({
-        flipDirection: 'prev',
-        flipLeafPage: prevPage,
-        underPage: this.data.currentPage,
-      });
+      const duration =
+        typeof payload?.duration === 'number' && payload.duration > 0
+          ? payload.duration
+          : FLIP_ANIM_MS;
+      void this.finalizeBookFlip(target, { direction, duration, fromIndex });
     },
 
-    /** 方向锁定：只换底页一次 */
-    onBookDirLock(payload: { direction?: string }) {
-      if (this.data.flipping) {
-        return;
-      }
+    /** 轻点书页左/右边缘快捷翻页 */
+    onBookEdgeTap(payload: { direction?: string }) {
       const direction = payload?.direction === 'prev' ? 'prev' : 'next';
-      if (this.data.flipDirection === direction) {
+      const canMove = direction === 'next' ? this.data.canNext : this.data.canPrev;
+      if (!canMove || this.data.flipping) {
+        this.setData({
+          bookGesture: this.buildBookGesture({
+            canPrev: this.data.canPrev,
+            canNext: this.data.canNext,
+            resetToken: (this.data.bookGesture?.resetToken || 0) + 1,
+            zoomed: this.data.pageZoomed,
+          }),
+        });
         return;
       }
-      this.applyBookDragLayers(direction);
-    },
-
-    onBookFlipCancel() {
-      if (this.data.flipping) {
-        return;
-      }
-      const currentPage = this.data.currentPage;
-      const underPage =
-        this.data.pages[Math.min(this.data.current + 1, this.data.pages.length - 1)] ||
-        currentPage;
-      this.setData({
-        flipDirection: '',
-        flipLeafPage: currentPage,
-        underPage,
-      });
-    },
-
-    onBookFlipCommit(payload: { direction?: string }) {
-      const direction = payload?.direction === 'prev' ? 'prev' : 'next';
-      const target =
-        direction === 'next' ? this.data.current + 1 : this.data.current - 1;
-      if (target < 0 || target >= this.data.pages.length) {
-        this.onBookFlipCancel();
-        return;
-      }
-      void this.finalizeBookFlip(target, { direction });
+      void this.playFlip(direction);
     },
 
     async playFlip(direction: 'next' | 'prev', targetIndex?: number) {
       if (this.data.flipping) {
         return;
       }
+      this.clearSlotDeferTimer();
+      const fromIndex = this.data.current;
       const nextIndex =
         typeof targetIndex === 'number'
           ? targetIndex
           : direction === 'next'
-            ? this.data.current + 1
-            : this.data.current - 1;
+            ? fromIndex + 1
+            : fromIndex - 1;
       if (nextIndex < 0 || nextIndex >= this.data.pages.length) {
         return;
       }
 
-      if (direction === 'next') {
+      const targetPage = this.data.pages[nextIndex];
+      const expectedRole = direction === 'next' ? 'next' : 'prev';
+      const alreadyMounted = this.data.bookSlots.some(
+        (slot) => slot.role === expectedRole && slot.id === targetPage?.id,
+      );
+
+      // 常规相邻翻页时目标槽位早已预解码就绪，仅需开启 flipping，0 换图零卡顿！
+      if (alreadyMounted) {
         this.setData({
           flipping: true,
-          flipDirection: 'next',
-          flipLeafPage: this.data.currentPage,
-          underPage: this.data.pages[nextIndex],
+          flipDirection: direction,
         });
       } else {
         this.setData({
+          bookSlots: buildBookSlots(
+            this.data.pages,
+            fromIndex,
+            direction === 'next'
+              ? { overrideNextIndex: nextIndex }
+              : { overridePrevIndex: nextIndex },
+          ),
           flipping: true,
-          flipDirection: 'prev',
-          flipLeafPage: this.data.pages[nextIndex],
-          underPage: this.data.currentPage,
+          flipDirection: direction,
         });
       }
-      await this.finalizeBookFlip(nextIndex, { direction });
-    },
-
-    prepareInsightPdf(url: string) {
-      const self = this as WechatMiniprogram.Component.TrivialInstance & { _sharePdfUrl?: string };
-      self._sharePdfUrl = url;
-      wx.downloadFile({
-        url,
-        success: (res) => {
-          if (self._sharePdfUrl !== url || res.statusCode !== 200 || !res.tempFilePath) {
-            return;
-          }
-          this.setData({ shareFilePath: res.tempFilePath });
-        },
-      });
+      await this.finalizeBookFlip(nextIndex, { direction, duration: FLIP_ANIM_MS, fromIndex });
     },
 
     sendInsightPdf(filePath: string) {
@@ -648,9 +743,11 @@ Component({
         this.sendInsightPdf(filePath);
         return;
       }
+      let lastBucket = -1;
       wx.showLoading({ title: '准备文件', mask: true });
-      wx.downloadFile({
+      const task = wx.downloadFile({
         url: pdfUrl,
+        timeout: 120_000,
         success: (download) => {
           wx.hideLoading();
           if (download.statusCode !== 200 || !download.tempFilePath) {
@@ -660,14 +757,30 @@ Component({
           this.setData({ shareFilePath: download.tempFilePath });
           this.sendInsightPdf(download.tempFilePath);
         },
-        fail: () => {
+        fail: (err) => {
           wx.hideLoading();
-          wx.showToast({ title: '文件下载失败', icon: 'none' });
+          const timeout = /timeout|timed out|超时/i.test(String(err.errMsg || ''));
+          wx.showToast({
+            title: timeout ? '文件较大，下载超时请重试' : '文件下载失败',
+            icon: 'none',
+          });
         },
+      });
+      task?.onProgressUpdate?.((event) => {
+        const progress = Math.max(0, Math.min(100, Math.floor(Number(event.progress) || 0)));
+        const bucket = Math.floor(progress / 5) * 5;
+        if (progress > 0 && progress < 100 && bucket !== lastBucket) {
+          lastBucket = bucket;
+          wx.showLoading({ title: `准备文件 ${progress}%`, mask: true });
+        }
       });
     },
 
     onPageZoom(event: WechatMiniprogram.CustomEvent) {
+      const role = (event.currentTarget?.dataset as { role?: string } | undefined)?.role;
+      if (this.data.isBookMode && role && role !== 'current') {
+        return;
+      }
       const zoomed = Boolean((event.detail as { zoomed?: boolean })?.zoomed);
       if (zoomed === this.data.pageZoomed && zoomed === this.data.bookGesture.zoomed) {
         return;
@@ -679,6 +792,14 @@ Component({
           zoomed,
         },
       });
+    },
+
+    onRetryLoad() {
+      const reportId = String(this.properties.reportId || '');
+      if (!reportId || this.data.pageStatus === 'loading') {
+        return;
+      }
+      void this.loadReport(reportId);
     },
 
     onClose() {

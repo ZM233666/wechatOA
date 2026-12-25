@@ -1,6 +1,8 @@
 /**
- * 翻书手势（UI 线程跟手）
- * transform 直接 setStyle，不走 setData
+ * 拟真 3 槽位翻书手势（UI 线程 60fps 零 setData 跟手）
+ * - 向左滑（next）：直接旋转 .book-slot--current，露出已预解码的 .book-slot--next
+ * - 向右滑（prev）：直接拉出已预解码的 .book-slot--prev，盖住 .book-slot--current
+ * 整个拖拽起手与过程零逻辑层通信、零图片重载、零卡顿。
  */
 function clamp(v, min, max) {
   if (v < min) return min
@@ -8,39 +10,230 @@ function clamp(v, min, max) {
   return v
 }
 
-var FLIP_TRANS_MS = 400
+var MAX_FLIP_DEG = 152
+var MIN_COMMIT_MS = 220
+var MAX_COMMIT_MS = 400
+var CANCEL_MS = 280
+var TAP_MAX_MOVE = 10
+var TAP_MAX_MS = 260
 
-function applyLeaf(instance, deg, hard, origin, progress) {
-  if (!instance) return
-  var prog = typeof progress === 'number' ? progress : Math.min(Math.abs(deg) / 92, 1)
-  var lift = (1 - prog) * 2 + prog * 5
-  instance.setStyle({
-    transform: 'rotateY(' + deg + 'deg) translateZ(' + lift + 'px)',
-    'transform-origin': origin || 'left center',
-    transition: hard
-      ? 'transform ' + FLIP_TRANS_MS + 'ms cubic-bezier(0.22, 1, 0.36, 1)'
-      : 'none',
-  })
+function nowMs() {
+  if (typeof getDate === 'function') {
+    return getDate().getTime()
+  }
+  return Date.now()
 }
 
-function resetLeaf(instance) {
-  if (!instance) return
-  instance.setStyle({
-    transform: 'rotateY(0deg) translateZ(2px)',
+function smoothEaseOut(t) {
+  var inv = 1 - t
+  return 1 - inv * inv * inv
+}
+
+function queryPair(ownerInstance, direction) {
+  if (direction === 'prev') {
+    return {
+      direction: 'prev',
+      leaf: ownerInstance.selectComponent('.book-slot--prev'),
+      under: ownerInstance.selectComponent('.book-slot--current'),
+      shade: ownerInstance.selectComponent('.book-shade--current'),
+      sheen: ownerInstance.selectComponent('.book-sheen--prev'),
+      curl: ownerInstance.selectComponent('.book-curl--prev'),
+      cast: ownerInstance.selectComponent('.book-cast--prev'),
+      backShade: ownerInstance.selectComponent('.book-back-shade--prev')
+    }
+  }
+  return {
+    direction: 'next',
+    leaf: ownerInstance.selectComponent('.book-slot--current'),
+    under: ownerInstance.selectComponent('.book-slot--next'),
+    shade: ownerInstance.selectComponent('.book-shade--next'),
+    sheen: ownerInstance.selectComponent('.book-sheen--current'),
+    curl: ownerInstance.selectComponent('.book-curl--current'),
+    cast: ownerInstance.selectComponent('.book-cast--current'),
+    backShade: ownerInstance.selectComponent('.book-back-shade--current')
+  }
+}
+
+function clearPairStyle(pair) {
+  if (!pair) return
+  if (pair.leaf) {
+    pair.leaf.setStyle({
+      transform: '',
+      opacity: '',
+      'transform-origin': '',
+      transition: ''
+    })
+  }
+  if (pair.under) {
+    pair.under.setStyle({ transform: '', transition: '' })
+  }
+  if (pair.shade) {
+    pair.shade.setStyle({ opacity: '', transform: '', transition: '' })
+  }
+  if (pair.sheen) {
+    pair.sheen.setStyle({ opacity: '', transform: '', transition: '' })
+  }
+  if (pair.curl) {
+    pair.curl.setStyle({ opacity: '', transition: '' })
+  }
+  if (pair.cast) {
+    pair.cast.setStyle({ opacity: '', transition: '' })
+  }
+  if (pair.backShade) {
+    pair.backShade.setStyle({ opacity: '', transition: '' })
+  }
+}
+
+function resetAllSlots(ownerInstance) {
+  var roles = ['prev', 'current', 'next']
+  for (var i = 0; i < roles.length; i++) {
+    var role = roles[i]
+    var slot = ownerInstance.selectComponent('.book-slot--' + role)
+    if (slot) {
+      slot.setStyle({
+        transform: '',
+        opacity: '',
+        'transform-origin': '',
+        transition: ''
+      })
+    }
+    var shade = ownerInstance.selectComponent('.book-shade--' + role)
+    if (shade) shade.setStyle({ opacity: '', transform: '', transition: '' })
+    var sheen = ownerInstance.selectComponent('.book-sheen--' + role)
+    if (sheen) sheen.setStyle({ opacity: '', transform: '', transition: '' })
+    var curl = ownerInstance.selectComponent('.book-curl--' + role)
+    if (curl) curl.setStyle({ opacity: '', transition: '' })
+    var cast = ownerInstance.selectComponent('.book-cast--' + role)
+    if (cast) cast.setStyle({ opacity: '', transition: '' })
+    var backShade = ownerInstance.selectComponent('.book-back-shade--' + role)
+    if (backShade) backShade.setStyle({ opacity: '', transition: '' })
+  }
+}
+
+/**
+ * 同步驱动动页与底页的 3D 纸张与动态光影
+ * openFactor: 0 = 平展在右侧，1 = 完全翻到左侧 -152°
+ */
+function applyPairVisual(pair, openFactor, tiltFactor, durationMs, easing, leafOpacity) {
+  if (!pair || !pair.leaf) return
+  var p = clamp(openFactor, 0, 1)
+  var arch = Math.sin(p * Math.PI)
+  var deg = -p * MAX_FLIP_DEG
+  var baseZ = pair.direction === 'prev' ? 6 : 4
+  var lift = baseZ + arch * 16
+  var tilt = (tiltFactor || 0) * arch
+  var rotateX = -tilt * 2.2
+  var rotateZ = tilt * 1.05
+  var skewY = tilt * 0.75
+
+  var curve = easing || 'cubic-bezier(0.2, 0.86, 0.3, 1)'
+  var leafTrans = durationMs > 0
+    ? 'transform ' + durationMs + 'ms ' + curve + ', opacity ' + Math.min(durationMs, 180) + 'ms ease-out'
+    : 'none'
+
+  var leafStyle = {
+    transform:
+      'translateZ(' + lift.toFixed(2) + 'px) ' +
+      'rotateY(' + deg.toFixed(2) + 'deg) ' +
+      'rotateX(' + rotateX.toFixed(2) + 'deg) ' +
+      'rotateZ(' + rotateZ.toFixed(2) + 'deg) ' +
+      'skewY(' + skewY.toFixed(2) + 'deg)',
     'transform-origin': 'left center',
-    transition: 'none',
-  })
+    transition: leafTrans
+  }
+  if (typeof leafOpacity === 'number') {
+    leafStyle.opacity = leafOpacity.toFixed(3)
+  }
+  pair.leaf.setStyle(leafStyle)
+
+  var styleTrans = durationMs > 0
+    ? 'transform ' + durationMs + 'ms ' + curve + ', opacity ' + durationMs + 'ms ease-out'
+    : 'none'
+
+  if (pair.under) {
+    var underScale = 0.985 + 0.015 * smoothEaseOut(p)
+    pair.under.setStyle({
+      transform: 'translateZ(0px) scale(' + underScale.toFixed(4) + ')',
+      transition: durationMs > 0
+        ? 'transform ' + durationMs + 'ms cubic-bezier(0.22, 1, 0.36, 1)'
+        : 'none'
+    })
+  }
+
+  if (pair.shade) {
+    var shadeOpacity = p <= 0.005 ? 0 : clamp((1 - p * 0.92) * 0.68 * Math.min(p * 6, 1), 0, 0.68)
+    var shadeShift = -p * 34
+    pair.shade.setStyle({
+      opacity: shadeOpacity.toFixed(3),
+      transform: 'translateX(' + shadeShift.toFixed(2) + '%)',
+      transition: styleTrans
+    })
+  }
+
+  if (pair.sheen) {
+    var sheenOpacity = arch * 0.82
+    var sheenShift = 38 - p * 86
+    pair.sheen.setStyle({
+      opacity: sheenOpacity.toFixed(3),
+      transform: 'translateX(' + sheenShift.toFixed(2) + '%)',
+      transition: styleTrans
+    })
+  }
+
+  if (pair.curl) {
+    pair.curl.setStyle({
+      opacity: clamp(arch * 0.92, 0, 0.92).toFixed(3),
+      transition: durationMs > 0 ? 'opacity ' + durationMs + 'ms ease-out' : 'none'
+    })
+  }
+
+  if (pair.cast) {
+    pair.cast.setStyle({
+      opacity: clamp(Math.sin(Math.min(p * 1.45, 1) * Math.PI) * 0.84, 0, 0.84).toFixed(3),
+      transition: durationMs > 0 ? 'opacity ' + durationMs + 'ms ease-out' : 'none'
+    })
+  }
+
+  if (pair.backShade) {
+    var backProgress = clamp((p - 0.5) * 2, 0, 1)
+    pair.backShade.setStyle({
+      opacity: (0.08 + backProgress * 0.34).toFixed(3),
+      transition: durationMs > 0 ? 'opacity ' + durationMs + 'ms ease-out' : 'none'
+    })
+  }
+}
+
+function computeTilt(touchY, state) {
+  var h = state.stageHeight || 560
+  var top = state.stageTop || 64
+  var rel = clamp((touchY - top) / h, 0, 1)
+  return clamp((rel - 0.5) * 2, -1, 1)
+}
+
+function computeCommitDuration(remaining, absVelocity) {
+  var speedBonus = clamp(absVelocity * 150, 0, 150)
+  var base = 220 + remaining * 200 - speedBonus
+  return Math.round(clamp(base, MIN_COMMIT_MS, MAX_COMMIT_MS))
 }
 
 function touchStart(event, ownerInstance) {
   var state = ownerInstance.getState()
-  if (state.locked || state.zoomed) return
   var touches = event.touches || []
   if (touches.length > 1) {
+    if (state.dragging && state.pair) {
+      clearPairStyle(state.pair)
+    }
+    state.pair = null
+    state.dragging = false
     state.pinching = true
     state.skipFlip = true
     state.active = false
-    state.dragging = false
+    return
+  }
+  state.pinching = false
+  state.skipFlip = false
+  if (state.locked || state.zoomed) {
+    state.active = false
     return
   }
   var touch = touches[0]
@@ -48,148 +241,252 @@ function touchStart(event, ownerInstance) {
   state.active = true
   state.dragging = false
   state.direction = ''
+  state.pair = null
   state.startX = touch.clientX
   state.startY = touch.clientY
-  state.startTime = Date.now()
+  state.lastX = touch.clientX
+  state.lastTime = nowMs()
+  state.velocity = 0
+  state.startTime = state.lastTime
   state.progress = 0
-  applyLeaf(event.instance, 0, false, 'left center', 0)
+  state.openFactor = 0
+  state.tiltFactor = computeTilt(touch.clientY, state)
 }
 
 function touchMove(event, ownerInstance) {
   var state = ownerInstance.getState()
   var touches = event.touches || []
   if (state.zoomed || state.pinching || touches.length > 1) {
-    if (state.dragging) {
-      state.dragging = false
-      state.active = false
-      resetLeaf(event.instance)
-      ownerInstance.callMethod('onBookFlipCancel', {})
+    if (state.dragging && state.pair) {
+      clearPairStyle(state.pair)
     }
-    state.pinching = touches.length > 1
+    state.pair = null
+    state.dragging = false
+    state.active = false
+    if (touches.length > 1) {
+      state.pinching = true
+      state.skipFlip = true
+    }
     return
   }
   if (!state.active || state.locked) return
   var touch = touches[0]
   if (!touch) return
 
+  var now = nowMs()
+  var dt = Math.max(now - (state.lastTime || now), 1)
+  var instV = (touch.clientX - (state.lastX || touch.clientX)) / dt
+  state.velocity = (state.velocity || 0) * 0.45 + instV * 0.55
+  state.lastX = touch.clientX
+  state.lastTime = now
+
   var dx = touch.clientX - state.startX
   var dy = touch.clientY - state.startY
 
-  // 纵向意图：放弃翻页，把滚动还给系统，避免 touchcancel 冲突
-  if (!state.dragging && Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.1) {
+  if (!state.dragging && Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.15) {
     state.active = false
     state.dragging = false
     return
   }
-  if (!state.dragging && Math.abs(dx) < 8) return
+  if (!state.dragging && Math.abs(dx) < 6) return
   state.dragging = true
 
   var direction = dx < 0 ? 'next' : 'prev'
-  if (direction === 'next' && !state.canNext) {
-    dx = clamp(dx, -28, 0)
-  } else if (direction === 'prev' && !state.canPrev) {
-    dx = clamp(dx, 0, 28)
-  }
+  var dragSpan = Math.max((state.stageWidth || 340) * 0.68, 190)
+  var tilt = computeTilt(touch.clientY, state)
+  state.tiltFactor = tilt
 
-  if (state.direction !== direction) {
+  // 方向切换时：先复原旧方向槽位样式，再缓存新方向槽位节点（每次手势只查一次 DOM）
+  if (state.direction !== direction || !state.pair) {
+    if (state.pair) {
+      clearPairStyle(state.pair)
+    }
     state.direction = direction
-    ownerInstance.callMethod('onBookDirLock', { direction: direction })
+    state.pair = queryPair(ownerInstance, direction)
   }
 
-  var progress = clamp(Math.abs(dx) / 190, 0, 1)
-  var origin = 'left center'
-  var deg = direction === 'next' ? -progress * 92 : -92 * (1 - progress)
+  // 首/末页阻尼微掀
+  if ((direction === 'next' && !state.canNext) || (direction === 'prev' && !state.canPrev)) {
+    var resist = Math.min(Math.abs(dx) / (dragSpan * 2.2), 0.14)
+    var damped = resist / (1 + resist * 4.5)
+    state.progress = 0
+    state.openFactor = direction === 'next' ? damped : 0
+    if (direction === 'next') {
+      applyPairVisual(state.pair, damped, tilt, 0, '', 1)
+    }
+    return
+  }
+
+  // 极速连翻时若目标槽位尚未完成延迟挂载，由 touchEnd 自动补挂并走完整动画
+  if (!state.pair || !state.pair.leaf || !state.pair.under) {
+    state.progress = clamp(Math.abs(dx) / dragSpan, 0, 1)
+    return
+  }
+
+  var raw = clamp(Math.abs(dx) / dragSpan, 0, 1)
+  var progress = clamp(raw * 0.92 + Math.sin(raw * Math.PI * 0.5) * 0.08, 0, 1)
+  var openFactor = direction === 'next' ? progress : 1 - progress
+
   state.progress = progress
-  applyLeaf(event.instance, deg, false, origin, progress)
-  ownerInstance.callMethod('onBookFlipProgress', { progress: progress, direction: direction })
+  state.openFactor = openFactor
+  applyPairVisual(state.pair, openFactor, tilt, 0, '', 1)
 }
 
 function touchEnd(event, ownerInstance) {
   var state = ownerInstance.getState()
-  if (state.skipFlip) {
-    state.skipFlip = false
-    state.pinching = false
+  var remainingTouches = (event.touches || []).length
+  if (state.skipFlip || state.pinching) {
+    if (remainingTouches === 0) {
+      state.skipFlip = false
+      state.pinching = false
+    }
+    if (state.pair) clearPairStyle(state.pair)
+    state.pair = null
     state.active = false
     state.dragging = false
     return
   }
-  if (state.pinching && (!event.touches || event.touches.length < 2)) {
-    state.pinching = false
+  if (state.zoomed) {
+    state.pair = null
+    state.active = false
+    state.dragging = false
+    return
   }
-  if (state.zoomed || state.pinching) return
   if (!state.active || state.locked) return
 
-  var touch = event.changedTouches[0]
+  var touch = (event.changedTouches || [])[0]
   var dx = touch ? touch.clientX - state.startX : 0
   var dy = touch ? touch.clientY - state.startY : 0
-  var elapsed = Math.max(Date.now() - (state.startTime || Date.now()), 1)
-  var velocity = dx / elapsed
+  var elapsed = Math.max(nowMs() - (state.startTime || nowMs()), 1)
+  var avgVelocity = dx / elapsed
+  var velocity = Math.abs(state.velocity || 0) > Math.abs(avgVelocity) ? state.velocity : avgVelocity
   var progress = state.progress || 0
   var direction = state.direction || (dx < 0 ? 'next' : 'prev')
-  var origin = 'left center'
 
+  // 轻点左右 26% 边缘快捷翻页，或系统漏掉 touchmove 的横扫兜底
   if (!state.dragging) {
-    if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy)) {
-      state.dragging = true
-      state.direction = direction
-      state.progress = clamp(Math.abs(dx) / 190, 0, 1)
-      progress = state.progress
-    } else {
-      state.active = false
+    state.active = false
+    if (Math.abs(dx) < TAP_MAX_MOVE && Math.abs(dy) < TAP_MAX_MOVE && elapsed < TAP_MAX_MS && touch) {
+      var width = state.stageWidth || 375
+      var ratioX = touch.clientX / width
+      if (ratioX >= 0.74 && state.canNext) {
+        state.locked = true
+        ownerInstance.callMethod('onBookEdgeTap', { direction: 'next' })
+        return
+      }
+      if (ratioX <= 0.26 && state.canPrev) {
+        state.locked = true
+        ownerInstance.callMethod('onBookEdgeTap', { direction: 'prev' })
+        return
+      }
       return
     }
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      var swipeDir = dx < 0 ? 'next' : 'prev'
+      if ((swipeDir === 'next' && state.canNext) || (swipeDir === 'prev' && state.canPrev)) {
+        state.locked = true
+        ownerInstance.callMethod('onBookEdgeTap', { direction: swipeDir })
+      }
+    }
+    return
   }
 
-  var shouldFlip =
-    progress >= 0.2 ||
-    Math.abs(dx) >= 44 ||
-    (direction === 'next' && velocity < -0.35) ||
-    (direction === 'prev' && velocity > 0.35)
+  var canMove = (direction === 'next' && state.canNext) || (direction === 'prev' && state.canPrev)
+  var flicked =
+    (direction === 'next' && velocity < -0.26) ||
+    (direction === 'prev' && velocity > 0.26)
+  var shouldFlip = canMove && (progress >= 0.2 || Math.abs(dx) >= 44 || flicked)
 
-  if (
-    shouldFlip &&
-    ((direction === 'next' && state.canNext) || (direction === 'prev' && state.canPrev))
-  ) {
+  if (shouldFlip) {
+    // 极速连翻时若槽位还在后台补挂载，直接走按钮同款 CSS 动画翻页
+    if (!state.pair || !state.pair.leaf || !state.pair.under) {
+      state.locked = true
+      state.active = false
+      state.dragging = false
+      state.pair = null
+      ownerInstance.callMethod('onBookEdgeTap', { direction: direction })
+      return
+    }
+    var targetOpen = direction === 'next' ? 1 : 0
+    var remaining = Math.abs(targetOpen - (state.openFactor || 0))
+    var commitMs = computeCommitDuration(remaining, Math.abs(velocity))
     state.locked = true
     state.active = false
     state.dragging = false
-    applyLeaf(event.instance, direction === 'next' ? -92 : 0, true, origin, 1)
-    ownerInstance.callMethod('onBookFlipCommit', { direction: direction })
+    applyPairVisual(
+      state.pair,
+      targetOpen,
+      0,
+      commitMs,
+      'cubic-bezier(0.22, 0.88, 0.3, 1)',
+      1
+    )
+    state.pair = null
+    ownerInstance.callMethod('onBookFlipCommit', { direction: direction, duration: commitMs })
     return
   }
 
+  // 未达阈值：丝滑回弹（全程 UI 线程自理，零 setData）
   state.active = false
   state.dragging = false
-  applyLeaf(event.instance, 0, true, origin, 0)
-  ownerInstance.callMethod('onBookFlipCancel', {})
+  if (state.pair && state.pair.leaf) {
+    var cancelTarget = direction === 'prev' ? 1 : 0
+    var cancelOpacity = direction === 'prev' ? 0 : 1
+    applyPairVisual(
+      state.pair,
+      cancelTarget,
+      0,
+      CANCEL_MS,
+      'cubic-bezier(0.25, 1, 0.4, 1)',
+      cancelOpacity
+    )
+  }
+  state.pair = null
 }
 
-/** 系统滚动等触发的 touchcancel：不可 preventDefault，只做软复位 */
 function touchCancel(event, ownerInstance) {
   var state = ownerInstance.getState()
   if (state.locked) return
+  if (state.pair) clearPairStyle(state.pair)
+  state.pair = null
+  state.pinching = false
+  state.skipFlip = false
   state.active = false
   state.dragging = false
   state.direction = ''
   state.progress = 0
-  applyLeaf(event.instance, 0, false, 'left center', 0)
-  ownerInstance.callMethod('onBookFlipCancel', {})
+  state.openFactor = 0
 }
 
-function syncProps(newValue, oldValue, ownerInstance, instance) {
+function syncProps(newValue, oldValue, ownerInstance) {
   var state = ownerInstance.getState()
   if (!newValue) return
+  var prevZoomed = !!state.zoomed
   state.canNext = !!newValue.canNext
   state.canPrev = !!newValue.canPrev
   state.zoomed = !!newValue.zoomed
+  if (newValue.stageWidth) state.stageWidth = newValue.stageWidth
+  if (newValue.stageHeight) state.stageHeight = newValue.stageHeight
+  if (typeof newValue.stageTop === 'number') state.stageTop = newValue.stageTop
+  if (prevZoomed && !state.zoomed) {
+    state.pinching = false
+    state.skipFlip = false
+    state.active = false
+    state.dragging = false
+    state.pair = null
+  }
   if (newValue.resetToken !== state.resetToken) {
     state.resetToken = newValue.resetToken
     state.locked = false
+    state.pinching = false
+    state.skipFlip = false
     state.active = false
     state.dragging = false
     state.direction = ''
     state.progress = 0
-    resetLeaf(instance)
+    state.openFactor = 0
+    state.pair = null
+    resetAllSlots(ownerInstance)
   }
 }
 

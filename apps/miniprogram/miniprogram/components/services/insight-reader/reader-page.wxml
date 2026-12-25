@@ -56,10 +56,17 @@
   <block wx:elif="{{page.type === 'sheet'}}">
     <view class="reader-page__sheet-stage">
       <view wx:if="{{page.protectedImage && !protectedImagePath}}" class="reader-page__image-status" catchtap="onRetryImage">
-        <text>{{imageLoading ? '正在加载页面…' : imageError}}</text>
+        <view wx:if="{{imageLoading}}" class="reader-page__loader">
+          <view class="reader-page__loader-bar reader-page__loader-bar--lg"></view>
+          <view class="reader-page__loader-bar reader-page__loader-bar--md"></view>
+          <view class="reader-page__loader-bar reader-page__loader-bar--sm"></view>
+          <text class="reader-page__loader-text">正在加载页面…</text>
+        </view>
+        <text wx:else class="reader-page__error-text">{{imageError}}</text>
       </view>
       <pinch-image
         wx:else
+        class="reader-page__pinch"
         src="{{page.protectedImage ? protectedImagePath : page.coverImage}}"
         mode="aspectFit"
         height-mode="fill"

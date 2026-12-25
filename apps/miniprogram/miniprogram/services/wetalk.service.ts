@@ -1,7 +1,9 @@
 import { getApiBaseUrl, getApiEnvironment, getCurrentEnvVersion, isForbiddenProductionApiBaseUrl } from '../config/env';
 import type { InsightReportView } from './services.service';
 import { API_ENDPOINTS } from './endpoints';
-import { buildAuthorizationHeader, getAccessToken } from './auth-session';
+import { buildAuthorizationHeader, clearAuthSession, getAccessToken } from './auth-session';
+import { ensureMiniSession, loginMiniSession } from './identity-login.service';
+import { isIdentityAuthError } from '../utils/identity-access';
 import {
   TAB_CACHE_FRESH_MS,
   TAB_CACHE_KEYS,
@@ -105,14 +107,55 @@ function toWetalkCover(item: WetalkItem, headers: Record<string, string>): Wetal
   };
 }
 
-async function identityHeaders(): Promise<Record<string, string>> {
+/** 列表和封面接口允许匿名访问；有登录凭证时带上，登录失败不阻断列表。 */
+async function optionalIdentityHeaders(): Promise<Record<string, string>> {
+  try {
+    await ensureMiniSession();
+  } catch {
+    // 列表接口本身可匿名访问，登录失败时继续拉列表。
+  }
   return buildAuthorizationHeader();
+}
+
+/** 阅读目录和页图必须带有效小程序登录凭证。 */
+async function requiredIdentityHeaders(): Promise<Record<string, string>> {
+  const ready = await ensureMiniSession();
+  const headers = buildAuthorizationHeader();
+  if (!ready || !headers.Authorization) {
+    throw new RequestError('当前微信尚未完成身份绑定', 401, undefined, 'NEED_BIND');
+  }
+  return headers;
+}
+
+async function renewReaderSession(): Promise<Record<string, string>> {
+  clearAuthSession();
+  const session = await loginMiniSession();
+  if (!session) {
+    throw new RequestError('当前微信尚未完成身份绑定', 401, undefined, 'NEED_BIND');
+  }
+  return requiredIdentityHeaders();
+}
+
+async function withReaderSession<T>(
+  loader: (headers: Record<string, string>) => Promise<T>,
+): Promise<T> {
+  try {
+    return await loader(await requiredIdentityHeaders());
+  } catch (error) {
+    const needRelogin =
+      isIdentityAuthError(error) ||
+      (error instanceof RequestError && error.code === 'NEED_BIND');
+    if (!needRelogin) {
+      throw error;
+    }
+    return loader(await renewReaderSession());
+  }
 }
 
 /** No persistent list/detail cache: these responses contain expiring asset URLs. */
 async function listCovers(type: WetalkType): Promise<WetalkCover[]> {
   const endpoint = type === 'news' ? API_ENDPOINTS.kbLifeWetalk : API_ENDPOINTS.kbLifeWetalkMagazines;
-  const headers = await identityHeaders();
+  const headers = await optionalIdentityHeaders();
   const covers: WetalkCover[] = [];
   let page = 1;
   let received = 0;
@@ -148,7 +191,7 @@ export async function getWetalkFeatured(): Promise<WetalkCover | null> {
     TAB_CACHE_FRESH_MS,
     TAB_CACHE_STALE_MS,
     async () => {
-      const headers = await identityHeaders();
+      const headers = await optionalIdentityHeaders();
       const data = await get<WetalkList>(API_ENDPOINTS.kbLifeWetalk, { page: 1, limit: 1 }, headers);
       if (
         !data ||
@@ -175,7 +218,7 @@ export async function getWetalkDetail(type: WetalkType, id: string): Promise<Wet
   if (!/^[1-9]\d*$/.test(id)) throw new RequestError('无效的 WeTalk ID', 404);
   const endpoint = type === 'news' ? API_ENDPOINTS.kbLifeWetalkDetail(id)
     : API_ENDPOINTS.kbLifeWetalkMagazineDetail(id);
-  const headers = await identityHeaders();
+  const headers = await optionalIdentityHeaders();
   const item = await get<WetalkItem>(endpoint, undefined, headers);
   assertItem(item, type);
   if (String(item.id) !== id) throw new RequestError('WeTalk 详情 ID 不匹配');
@@ -197,7 +240,7 @@ interface WetalkBookManifest {
 export async function getWetalkBook(type: WetalkType, id: string): Promise<InsightReportView> {
   if (!/^[1-9]\d*$/.test(id)) throw new RequestError('无效的 WeTalk ID', 404);
   const resource = type === 'news' ? 'news' : 'emagazines';
-  const headers = await identityHeaders();
+  return withReaderSession(async (headers) => {
   const identityScope = headers['X-Login-Code'] || getAccessToken() || 'anonymous';
   return withRequestCache(`wetalk-book:${type}:${id}:${identityScope}`, 30_000, async () => {
     const data = await get<WetalkBookManifest>(
@@ -218,12 +261,64 @@ export async function getWetalkBook(type: WetalkType, id: string): Promise<Insig
         title: `第 ${page.number} 页`, thumbTone: 'sheet', protectedImage: true,
         coverImage: API_ENDPOINTS.kbLifeWetalkReaderPage(resource, id, data.version, page.number) })) };
   });
+  });
 }
 
 // Short, bounded temporary-file reuse keeps the preloaded under-page ready during a flip.
 // Keyed by BFF origin, content-version path AND current identity; no persistent storage.
+const READER_IMAGE_CACHE_MAX = 12;
+const READER_IMAGE_CACHE_TTL_MS = 3 * 60_000;
+const READER_IMAGE_DOWNLOAD_TIMEOUT_MS = 45_000;
 const readerImages = new Map<string, { file: string; expires: number }>();
 const readerImageRequests = new Map<string, Promise<string>>();
+
+function invalidateReaderImagesForPath(imagePath: string): void {
+  const marker = imagePath.replace(/\/\d+$/, '/');
+  readerImages.forEach((_, entry) => {
+    if (entry.includes(marker)) {
+      readerImages.delete(entry);
+    }
+  });
+}
+
+function formatReaderPageDownloadError(statusCode?: number, errMsg?: string): string {
+  if (statusCode === 410) {
+    return '阅读已过期，请关闭后重新打开';
+  }
+  if (statusCode === 413) {
+    return 'PDF 文件过大，暂不支持在线预览';
+  }
+  if (statusCode === 429) {
+    return '页面正在生成中，点击重试';
+  }
+  if (/timeout|timed out|超时/i.test(String(errMsg || ''))) {
+    return '页面加载超时，点击重试';
+  }
+  return '页图暂不可用，点击重试';
+}
+
+/** 同步读取当前有效临时文件缓存，避免翻回已读页或预热页时闪现加载占位。 */
+export function getCachedWetalkReaderImage(imagePath: string): string {
+  if (!imagePath) {
+    return '';
+  }
+  const env = getApiEnvironment();
+  const headers = buildAuthorizationHeader();
+  const key = JSON.stringify([
+    env.apiBaseUrl,
+    imagePath,
+    headers['X-Login-Code'] || headers.Authorization || '',
+  ]);
+  const cached = readerImages.get(key);
+  if (!cached) {
+    return '';
+  }
+  if (cached.expires <= Date.now()) {
+    readerImages.delete(key);
+    return '';
+  }
+  return cached.file;
+}
 
 /** image tags cannot send headers: download only authenticated, same-BFF reader pages to a temporary file. */
 export async function downloadWetalkReaderImage(imagePath: string): Promise<string> {
@@ -232,9 +327,16 @@ export async function downloadWetalkReaderImage(imagePath: string): Promise<stri
   }
   const env = getApiEnvironment();
   if (isForbiddenProductionApiBaseUrl(getCurrentEnvVersion(), env.apiBaseUrl)) throw new RequestError('尚未配置正式阅读服务地址');
-  const headers = await identityHeaders();
+  return withReaderSession((headers) => downloadWetalkReaderImageWithHeaders(imagePath, env.apiBaseUrl, headers));
+}
+
+async function downloadWetalkReaderImageWithHeaders(
+  imagePath: string,
+  apiBaseUrl: string,
+  headers: Record<string, string>,
+): Promise<string> {
   const key = JSON.stringify([
-    env.apiBaseUrl,
+    apiBaseUrl,
     imagePath,
     headers['X-Login-Code'] || headers.Authorization || '',
   ]);
@@ -246,25 +348,49 @@ export async function downloadWetalkReaderImage(imagePath: string): Promise<stri
   const pending = readerImageRequests.get(key);
   if (pending) return pending;
   const download = new Promise<string>((resolve, reject) => {
-    wx.downloadFile({ url: env.apiBaseUrl.replace(/\/+$/, '') + imagePath, header: headers, timeout: 20_000,
+    wx.downloadFile({
+      url: apiBaseUrl.replace(/\/+$/, '') + imagePath,
+      header: headers,
+      timeout: READER_IMAGE_DOWNLOAD_TIMEOUT_MS,
       success(result) {
         if (result.statusCode === 200 && result.tempFilePath) resolve(result.tempFilePath);
         else {
-          if (result.statusCode === 410) invalidateRequestCache('wetalk-book:');
-          reject(new RequestError(result.statusCode === 410 ? '阅读已过期，请关闭后重新打开' : '页图暂不可用，点击重试', result.statusCode));
+          if (result.statusCode === 410) {
+            invalidateRequestCache('wetalk-book:');
+            invalidateReaderImagesForPath(imagePath);
+          }
+          reject(
+            new RequestError(
+              formatReaderPageDownloadError(result.statusCode),
+              result.statusCode,
+            ),
+          );
         }
       },
-      fail() { reject(new RequestError('页图暂不可用，点击重试')); },
+      fail(err) {
+        reject(new RequestError(formatReaderPageDownloadError(undefined, err.errMsg)));
+      },
     });
   });
   readerImageRequests.set(key, download);
   try {
     const file = await download;
-    if (readerImages.size >= 6) {
+    if (readerImages.size >= READER_IMAGE_CACHE_MAX) {
       const oldest = readerImages.keys().next().value;
       if (oldest !== undefined) readerImages.delete(oldest);
     }
-    readerImages.set(key, { file, expires: Date.now() + 30_000 });
+    readerImages.set(key, { file, expires: Date.now() + READER_IMAGE_CACHE_TTL_MS });
     return file;
-  } finally { if (readerImageRequests.get(key) === download) readerImageRequests.delete(key); }
+  } finally {
+    if (readerImageRequests.get(key) === download) readerImageRequests.delete(key);
+  }
+}
+
+/** 静默预拉取相邻页临时文件，配合后端邻居预热让翻页无等待。 */
+export function prefetchWetalkReaderImages(imagePaths: string[]): void {
+  [...new Set(imagePaths.filter(Boolean))].forEach((imagePath) => {
+    void downloadWetalkReaderImage(imagePath).catch(() => {
+      // 静默预取失败不影响当前页阅读，翻到目标页时会自动重试。
+    });
+  });
 }

@@ -150,7 +150,12 @@ async function withInsightPageCover(cover: InsightCover): Promise<InsightCover> 
     return cover;
   }
   try {
-    const detail = await get<InsightReportDto>(API_ENDPOINTS.serviceInsightDetail(cover.id));
+    const detail = await get<InsightReportDto>(
+      API_ENDPOINTS.serviceInsightDetail(cover.id),
+      undefined,
+      undefined,
+      60_000,
+    );
     const page = detail.pages?.find((item) => item.coverImage?.url);
     const image = page?.coverImage ? toAssetUrl(page.coverImage) : '';
     return image ? { ...cover, image } : cover;
@@ -275,9 +280,14 @@ export async function getInsightReports(): Promise<InsightCover[]> {
 
 export async function getInsightReport(id: string): Promise<InsightReportView> {
   return withRequestCache(`insight:${id}`, 5 * 60_000, async () => {
-    const data = await get<InsightReportDto>(API_ENDPOINTS.serviceInsightDetail(id), {
-      ...(await getLoginCodeQueryParams()),
-    });
+    const data = await get<InsightReportDto>(
+      API_ENDPOINTS.serviceInsightDetail(id),
+      {
+        ...(await getLoginCodeQueryParams()),
+      },
+      undefined,
+      90_000,
+    );
     const pages = data.pages ?? [];
     return {
       id: data.id,
