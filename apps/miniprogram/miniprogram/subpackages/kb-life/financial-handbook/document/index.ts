@@ -2,8 +2,10 @@ import {
   getFinancialGuidanceHandbook,
   type FinancialGuidanceSectionId,
 } from '../../../../services/kb-life.service';
+import { RequestError } from '../../../../types/api';
 import { friendlyUnavailablePageData, logPageLoadIssue } from '../../../../utils/friendly-page-error';
 import { isIdentityAuthError, openIdentityBindingGuide, rejectNonEmployeeAccess } from '../../../../utils/identity-access';
+import { openRemotePdf } from '../../../../utils/open-remote-pdf';
 
 const NAV_TITLE: Record<FinancialGuidanceSectionId, string> = {
   notes: 'Fin Notes',
@@ -25,6 +27,8 @@ Page({
     emptyDesc: '',
     errorText: '',
   },
+
+  opening: false,
 
   onLoad(query: Record<string, string | undefined>) {
     if (rejectNonEmployeeAccess('Financial Handbook')) {
@@ -67,6 +71,27 @@ Page({
         return;
       }
       this.setData(friendlyUnavailablePageData({ title: '暂无文档' }));
+    }
+  },
+
+  /** 在微信内直接打开 PDF 阅读（下载到临时文件后用系统文档预览查看） */
+  async onOpenPdf() {
+    if (this.opening) {
+      return;
+    }
+    if (!this.data.pdfUrl) {
+      wx.showToast({ title: '暂无 PDF 文件', icon: 'none' });
+      return;
+    }
+    this.opening = true;
+    try {
+      await openRemotePdf(this.data.pdfUrl);
+    } catch (error) {
+      const message =
+        error instanceof RequestError && error.message ? error.message : 'PDF 打开失败，请稍后重试';
+      wx.showToast({ title: message, icon: 'none' });
+    } finally {
+      this.opening = false;
     }
   },
 });

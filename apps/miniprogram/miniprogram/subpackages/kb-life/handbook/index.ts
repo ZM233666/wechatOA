@@ -1,13 +1,70 @@
-import { rejectNonEmployeeAccess } from '../../../utils/identity-access';
+import { getEmployeeHandbook } from '../../../services/kb-life.service';
+import { RequestError } from '../../../types/api';
+import { friendlyUnavailablePageData, logPageLoadIssue, standbyContentFields } from '../../../utils/friendly-page-error';
+import { isIdentityAuthError, openIdentityBindingGuide, rejectNonEmployeeAccess } from '../../../utils/identity-access';
+import { openRemotePdf } from '../../../utils/open-remote-pdf';
 
-/** 本版本暂不提供员工手册，重定向至指导文件列表。 */
 Page({
+  data: {
+    title: '',
+    edition: '',
+    introCn: '',
+    introEn: '',
+    pdfUrl: '',
+    pageStatus: 'loading' as 'loading' | 'success' | 'empty',
+    emptyTitle: '',
+    emptyDesc: '',
+    errorText: '',
+  },
+
+  opening: false,
+
   onLoad() {
-    if (rejectNonEmployeeAccess('Guidance Documents')) {
+    if (rejectNonEmployeeAccess('Emp Handbook')) {
       return;
     }
-    wx.redirectTo({
-      url: '/subpackages/kb-life/guidance/index',
-    });
+    void this.loadHandbook();
+  },
+
+  async loadHandbook() {
+    this.setData({ pageStatus: 'loading', errorText: '' });
+    try {
+      const handbook = await getEmployeeHandbook();
+      if (!handbook.pdfUrl) {
+        this.setData({ pageStatus: 'empty', ...standbyContentFields() });
+        return;
+      }
+      this.setData({
+        title: handbook.title,
+        edition: handbook.edition,
+        introCn: handbook.introCn,
+        introEn: handbook.introEn,
+        pdfUrl: handbook.pdfUrl,
+        pageStatus: 'success',
+      });
+    } catch (error) {
+      logPageLoadIssue('handbook', error);
+      if (isIdentityAuthError(error)) {
+        openIdentityBindingGuide('Emp Handbook');
+        return;
+      }
+      this.setData(friendlyUnavailablePageData());
+    }
+  },
+
+  async onOpenPdf() {
+    if (this.opening || !this.data.pdfUrl) {
+      return;
+    }
+    this.opening = true;
+    try {
+      await openRemotePdf(this.data.pdfUrl);
+    } catch (error) {
+      const message =
+        error instanceof RequestError && error.message ? error.message : 'PDF 打开失败，请稍后重试';
+      wx.showToast({ title: message, icon: 'none' });
+    } finally {
+      this.opening = false;
+    }
   },
 });

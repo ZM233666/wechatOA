@@ -11,8 +11,9 @@ import { getStoredCampusLocation } from '../utils/campus-location';
 import { toAssetUrl } from '../utils/format';
 import { API_ENDPOINTS } from './endpoints';
 import { isIdentityAuthError } from '../utils/identity-access';
-import { getAccessToken } from './auth-session';
+import { clearAuthSession, getAccessToken } from './auth-session';
 import { getLoginCodeQueryParams } from './identity-binding.service';
+import { ensureMiniSession, loginMiniSession } from './identity-login.service';
 import { readPersistedSnapshot, withPersistedStaleWhileRevalidate } from './persisted-swr';
 import { prefetchImageUrls } from '../utils/image-display-cache';
 import { get, post, withRequestCache } from './request';
@@ -22,6 +23,31 @@ async function withIdentityQuery<T extends Record<string, unknown>>(
   params: T,
 ): Promise<T & { loginCode?: string }> {
   return { ...params, ...(await getLoginCodeQueryParams()) };
+}
+
+/**
+ * 指导文件接口只认 Mini JWT。请求层只会用 refresh token 续期，refresh 也失效时
+ * 需要重新 wx.login 换取会话，否则已绑定员工也会收到 401。
+ */
+async function withEmployeeSession<T>(loader: () => Promise<T>): Promise<T> {
+  try {
+    await ensureMiniSession();
+  } catch {
+    // 登录失败时仍发起请求，由接口返回真实错误
+  }
+  try {
+    return await loader();
+  } catch (error) {
+    if (!isIdentityAuthError(error)) {
+      throw error;
+    }
+    clearAuthSession();
+    const session = await loginMiniSession();
+    if (!session) {
+      throw new RequestError('当前微信尚未完成身份绑定', 401, undefined, 'NEED_BIND');
+    }
+    return loader();
+  }
 }
 
 let guestProbe: { token: string; expiresAt: number } | null = null;
@@ -563,13 +589,15 @@ export interface EmployeeHandbookView {
 async function fetchEmployeeHandbookDocument(
   endpoint: string,
 ): Promise<EmployeeHandbookView> {
-  const data = await get<{
-    title: string;
-    edition: string;
-    introCn: string;
-    introEn: string;
-    pdfUrl?: string;
-  }>(endpoint);
+  const data = await withEmployeeSession(() =>
+    get<{
+      title: string;
+      edition: string;
+      introCn: string;
+      introEn: string;
+      pdfUrl?: string;
+    }>(endpoint),
+  );
   return {
     title: data.title,
     edition: data.edition,
@@ -622,20 +650,22 @@ const FINANCIAL_SECTION_PRESENTATION: Record<
 
 export async function getFinancialGuidanceHandbook(): Promise<FinancialGuidanceHandbookView> {
   return withRequestCache('kb-life:financial-handbook', 5 * 60_000, async () => {
-    const data = await get<{
-      title: string;
-      edition: string;
-      introCn: string;
-      introEn: string;
-      sections: Array<{
-        id: FinancialGuidanceSectionId;
+    const data = await withEmployeeSession(() =>
+      get<{
         title: string;
-        subtitle: string;
+        edition: string;
         introCn: string;
         introEn: string;
-        pdfUrl?: string;
-      }>;
-    }>(API_ENDPOINTS.kbLifeFinancialHandbook);
+        sections: Array<{
+          id: FinancialGuidanceSectionId;
+          title: string;
+          subtitle: string;
+          introCn: string;
+          introEn: string;
+          pdfUrl?: string;
+        }>;
+      }>(API_ENDPOINTS.kbLifeFinancialHandbook),
+    );
     return {
       title: data.title,
       edition: data.edition,
@@ -672,6 +702,8 @@ export async function getFinancialHandbook(): Promise<EmployeeHandbookView> {
   };
 }
 
+const GUIDANCE_DEFAULT_ICON = '/subpackages/kb-life/assets/images/handbook.png';
+
 export interface GuidanceDocumentNavItem {
   id: string;
   title: string;
@@ -684,28 +716,27 @@ export interface GuidanceDocumentNavItem {
 export async function getGuidanceDocuments(): Promise<{
   items: GuidanceDocumentNavItem[];
 }> {
-  const data = await get<{
-    items: Array<{
-      id: string;
-      title: string;
-      subtitle: string;
-      icon: ImageResource;
-      iconBg: string;
-      path: string;
-    }>;
-  }>(API_ENDPOINTS.kbLifeGuidanceDocuments);
+  const data = await withEmployeeSession(() =>
+    get<{
+      items: Array<{
+        id: string;
+        title: string;
+        subtitle: string;
+        icon: ImageResource;
+        iconBg: string;
+        path: string;
+      }>;
+    }>(API_ENDPOINTS.kbLifeGuidanceDocuments),
+  );
   return {
-    items: data.items
-      // 本版本不提供员工手册
-      .filter((item) => item.id !== 'employee-handbook')
-      .map((item) => ({
-        id: item.id,
-        title: item.title,
-        subtitle: item.subtitle,
-        icon: toAssetUrl(item.icon),
-        iconBg: item.iconBg,
-        path: item.path,
-      })),
+    items: data.items.map((item) => ({
+      id: item.id,
+      title: item.title,
+      subtitle: item.subtitle,
+      icon: toAssetUrl(item.icon) || GUIDANCE_DEFAULT_ICON,
+      iconBg: item.iconBg,
+      path: item.path,
+    })),
   };
 }
 
