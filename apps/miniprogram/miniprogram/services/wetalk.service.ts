@@ -363,8 +363,13 @@ export async function getWetalkBook(type: WetalkType, id: string): Promise<Insig
 const READER_IMAGE_CACHE_MAX = 12;
 const READER_IMAGE_CACHE_TTL_MS = 3 * 60_000;
 const READER_IMAGE_DOWNLOAD_TIMEOUT_MS = 45_000;
+const READER_IMAGE_DOWNLOAD_ATTEMPTS = 4;
+const READER_IMAGE_RETRY_DELAYS_MS = [350, 800, 1400];
+const READER_IMAGE_RECOVERY_MS = 60_000;
+const READER_IMAGE_RECOVERY_DELAY_MS = 1600;
 const readerImages = new Map<string, { file: string; expires: number }>();
 const readerImageRequests = new Map<string, Promise<string>>();
+let readerManifestRefresh: Promise<void> | null = null;
 
 function invalidateReaderImagesForPath(imagePath: string): void {
   const marker = imagePath.replace(/\/\d+$/, '/');
@@ -373,6 +378,50 @@ function invalidateReaderImagesForPath(imagePath: string): void {
       readerImages.delete(entry);
     }
   });
+}
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function shouldRetryReaderPageDownload(statusCode?: number, message?: string): boolean {
+  if (/timeout|timed out|超时/i.test(String(message || ''))) {
+    return false;
+  }
+  return statusCode == null || statusCode === 404 || statusCode === 429 || statusCode === 502 || statusCode === 503;
+}
+
+function readerBookFromPagePath(imagePath: string): { type: WetalkType; id: string } | null {
+  const matched = imagePath.match(/\/wetalk\/(news|emagazines)\/([1-9]\d*)\/reader\/pages\//);
+  if (!matched) {
+    return null;
+  }
+  return { type: matched[1] === 'news' ? 'news' : 'emagazine', id: matched[2] };
+}
+
+/** 页图 404 时目录可能只落在别的进程上。重新拉清单，让当前请求有机会补齐本地缓存。 */
+function refreshReaderManifestAfterMissingPage(imagePath: string): Promise<void> {
+  if (readerManifestRefresh) {
+    return readerManifestRefresh;
+  }
+  const book = readerBookFromPagePath(imagePath);
+  if (!book) {
+    return Promise.resolve();
+  }
+  invalidateRequestCache('wetalk-book:');
+  const refresh = getWetalkBook(book.type, book.id).then(
+    () => {
+      readerManifestRefresh = null;
+    },
+    (error) => {
+      readerManifestRefresh = null;
+      throw error;
+    },
+  );
+  readerManifestRefresh = refresh;
+  return refresh;
 }
 
 function formatReaderPageDownloadError(statusCode?: number, errMsg?: string): string {
@@ -424,6 +473,35 @@ export async function downloadWetalkReaderImage(imagePath: string): Promise<stri
   return withReaderSession((headers) => downloadWetalkReaderImageWithHeaders(imagePath, env.apiBaseUrl, headers));
 }
 
+function requestReaderPageFile(
+  imagePath: string,
+  apiBaseUrl: string,
+  headers: Record<string, string>,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    wx.downloadFile({
+      url: apiBaseUrl.replace(/\/+$/, '') + imagePath,
+      header: headers,
+      timeout: READER_IMAGE_DOWNLOAD_TIMEOUT_MS,
+      success(result) {
+        if (result.statusCode === 200 && result.tempFilePath) {
+          resolve(result.tempFilePath);
+          return;
+        }
+        reject(
+          new RequestError(
+            formatReaderPageDownloadError(result.statusCode),
+            result.statusCode,
+          ),
+        );
+      },
+      fail(err) {
+        reject(new RequestError(formatReaderPageDownloadError(undefined, err.errMsg)));
+      },
+    });
+  });
+}
+
 async function downloadWetalkReaderImageWithHeaders(
   imagePath: string,
   apiBaseUrl: string,
@@ -441,31 +519,45 @@ async function downloadWetalkReaderImageWithHeaders(
   if (cached) return cached.file;
   const pending = readerImageRequests.get(key);
   if (pending) return pending;
-  const download = new Promise<string>((resolve, reject) => {
-    wx.downloadFile({
-      url: apiBaseUrl.replace(/\/+$/, '') + imagePath,
-      header: headers,
-      timeout: READER_IMAGE_DOWNLOAD_TIMEOUT_MS,
-      success(result) {
-        if (result.statusCode === 200 && result.tempFilePath) resolve(result.tempFilePath);
-        else {
-          if (result.statusCode === 410) {
-            invalidateRequestCache('wetalk-book:');
-            invalidateReaderImagesForPath(imagePath);
-          }
-          reject(
-            new RequestError(
-              formatReaderPageDownloadError(result.statusCode),
-              result.statusCode,
-            ),
-          );
+  const download = (async () => {
+    let lastError: RequestError | null = null;
+    const started = Date.now();
+    let attempt = 0;
+    let missesSinceRefresh = 0;
+    while (Date.now() - started < READER_IMAGE_RECOVERY_MS) {
+      try {
+        return await requestReaderPageFile(imagePath, apiBaseUrl, headers);
+      } catch (error) {
+        const requestError = error instanceof RequestError
+          ? error
+          : new RequestError('页图暂不可用，点击重试');
+        lastError = requestError;
+        if (requestError.statusCode === 410) {
+          invalidateRequestCache('wetalk-book:');
+          invalidateReaderImagesForPath(imagePath);
         }
-      },
-      fail(err) {
-        reject(new RequestError(formatReaderPageDownloadError(undefined, err.errMsg)));
-      },
-    });
-  });
+        if (!shouldRetryReaderPageDownload(requestError.statusCode, requestError.message)) {
+          throw requestError;
+        }
+        missesSinceRefresh += 1;
+        if (requestError.statusCode === 404 && missesSinceRefresh >= READER_IMAGE_DOWNLOAD_ATTEMPTS) {
+          missesSinceRefresh = 0;
+          try {
+            await refreshReaderManifestAfterMissingPage(imagePath);
+          } catch {
+            throw requestError;
+          }
+        }
+        const delay = READER_IMAGE_RETRY_DELAYS_MS[attempt] || READER_IMAGE_RECOVERY_DELAY_MS;
+        attempt += 1;
+        if (Date.now() - started + delay >= READER_IMAGE_RECOVERY_MS) {
+          break;
+        }
+        await waitMs(delay);
+      }
+    }
+    throw lastError || new RequestError('页图暂不可用，点击重试');
+  })();
   readerImageRequests.set(key, download);
   try {
     const file = await download;

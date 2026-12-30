@@ -18,7 +18,7 @@ export const SERVICE_FEATURE_INTROS: Record<ServiceFeatureKey, ServiceFeatureInt
       'Digital CBM 通过整合车辆状态与运行数据，实现关键部件状态监测、趋势分析和维护决策支持，推动传统定期维护向数据驱动、预测性维护转型，降低维护成本与故障风险，并为智能化数字服务奠定基础。',
     descEn:
       'Digital CBM integrates vehicle condition and operational data to enable condition monitoring, trend analysis, and maintenance decision support, shifting traditional scheduled maintenance toward data-driven and predictive maintenance, reducing maintenance costs and failure risks while building the foundation for intelligent digital services.',
-    authHintZh: '完成企业身份绑定后，获准用户可访问 Digital CBM 监测看板与相关数据服务。',
+    authHintZh: '完成企业身份绑定后，获准用户可访问 Digital CBM 与相关数据服务。',
     authHintEn:
       'After enterprise identity binding, authorized users may access the Digital CBM dashboard and data services.',
     tone: 'blue',

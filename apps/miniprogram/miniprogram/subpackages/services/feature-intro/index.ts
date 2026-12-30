@@ -25,7 +25,7 @@ type AccessPanel = 'checking' | 'bind' | 'denied' | 'empty' | 'enter';
 
 const ENTER_COPY: Record<ServiceFeatureKey, { hintZh: string; hintEn: string; button: string }> = {
   'digital-cbm': {
-    hintZh: '可以进入 Digital CBM 监测看板。',
+    hintZh: '可以进入 Digital CBM。',
     hintEn: 'You can open the Digital CBM dashboard.',
     button: '进入 Digital CBM',
   },
