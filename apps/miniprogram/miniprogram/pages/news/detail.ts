@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../utils/pull-refresh';
 import { getApiBaseUrl } from '../../config/env';
 import { getNewsDetail, peekNewsDetail, type NewsDetailView } from '../../services/news.service';
 import { RequestError } from '../../types/api';
@@ -23,6 +24,10 @@ Page({
     this.pageAlive = true;
     this.setData({ newsId: query.id ?? '' });
     void this.loadDetail();
+  },
+
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => this.loadDetail(true));
   },
 
   onUnload() {
@@ -66,7 +71,7 @@ Page({
       this.setData({ errorText: '' });
     }
     try {
-      const news = await getNewsDetail(id);
+      const news = await getNewsDetail(id, force);
       if (!this.pageAlive) {
         return;
       }
@@ -82,6 +87,7 @@ Page({
       const status = error instanceof RequestError && error.statusCode === 404 ? 'not-found' : 'empty';
       this.requesting = false;
       if (this.data.news) {
+        showRefreshFailed();
         return;
       }
       this.setData({

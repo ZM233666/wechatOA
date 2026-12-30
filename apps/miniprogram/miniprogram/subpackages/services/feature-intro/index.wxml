@@ -1,7 +1,8 @@
 <view class="page page--feature-intro">
   <nav-brand title="{{navTitle}}" show-back="{{true}}"></nav-brand>
 
-  <scroll-view class="intro-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+  <scroll-view class="intro-scroll" scroll-y enhanced show-scrollbar="{{false}}"
+    refresher-enabled="{{showAccessCard}}" refresher-triggered="{{refreshing}}" refresher-background="#f5f7fa" bindrefresherrefresh="onScrollRefresh">
     <view class="intro">
       <view class="intro__hero intro__hero--{{tone}}">
         <text class="intro__kicker">Services</text>

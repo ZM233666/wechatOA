@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../../utils/pull-refresh';
 import { getInsightReports, type InsightCover } from '../../../services/services.service';
 import { ensureEmployeeAccess } from '../../../services/identity-session.service';
 import { openInsightContent } from '../../../utils/insights';
@@ -8,6 +9,9 @@ Page({
   data: {
     items: [] as InsightCover[],
     pageStatus: 'loading' as 'loading' | 'success' | 'empty' | 'error',
+    loadFailed: false,
+    emptyTitle: '',
+    emptyDesc: '',
     errorText: '',
     readerVisible: false,
     readerReportId: '',
@@ -21,6 +25,15 @@ Page({
       return;
     }
     void this.loadInsights();
+  },
+
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => {
+      if (this.data.readerVisible) {
+        return;
+      }
+      return this.loadInsights(true);
+    }, ['insight:']);
   },
 
   onReaderShareChange(event: WechatMiniprogram.CustomEvent) {
@@ -46,12 +59,16 @@ Page({
     };
   },
 
-  async loadInsights() {
-    this.setData({ pageStatus: 'loading' });
+  async loadInsights(silent = false) {
+    const keepContent = silent && this.data.pageStatus === 'success';
+    if (!silent || this.data.pageStatus === 'loading') {
+      this.setData({ pageStatus: 'loading', loadFailed: false });
+    }
     try {
       const items = await getInsightReports();
       this.setData({
         items,
+        loadFailed: false,
         pageStatus: items.length ? 'success' : 'empty',
         ...(items.length ? { emptyTitle: '', emptyDesc: '' } : standbyContentFields()),
       });
@@ -60,7 +77,20 @@ Page({
       if (handleIdentityAccessFailure(error, { title: 'KB Insights' })) {
         return;
       }
-      this.setData(friendlyUnavailablePageData());
+      if (keepContent) {
+        showRefreshFailed();
+        return;
+      }
+      this.setData({
+        loadFailed: true,
+        ...friendlyUnavailablePageData({ description: '点击重试' }),
+      });
+    }
+  },
+
+  onRetry() {
+    if (this.data.loadFailed) {
+      void this.loadInsights();
     }
   },
 

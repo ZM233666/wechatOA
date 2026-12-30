@@ -119,7 +119,7 @@ page {
 .mag-card__cover {
   position: relative;
   width: 100%;
-  padding-top: 132%;
+  padding-top: 141.43%;
   border-radius: 18rpx;
   overflow: hidden;
   background: #1f2937;
@@ -130,9 +130,10 @@ page {
 
 .mag-card__image {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  top: 0;
+  right: 0;
   height: 100%;
+  width: auto;
   display: block;
 }
 

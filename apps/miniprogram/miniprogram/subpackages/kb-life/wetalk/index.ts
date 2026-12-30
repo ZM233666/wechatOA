@@ -1,10 +1,18 @@
-import { getWetalkIssues, getWetalkMagazines, type WetalkCover } from '../../../services/wetalk.service';
+import { runScrollRefresh, showRefreshFailed } from '../../../utils/pull-refresh';
+import {
+  fetchWetalkArchive,
+  isWetalkArchiveFresh,
+  readWetalkArchiveSnapshot,
+  type WetalkCover,
+} from '../../../services/wetalk.service';
 import {
   ensureEmployeeAccess,
   getIdentitySessionSnapshot,
 } from '../../../services/identity-session.service';
-import { handleIdentityAccessFailure, rejectEmployeeOnlyAccess } from '../../../utils/identity-access';
+import { handleIdentityAccessFailure, isEmployeeIdentity, rejectEmployeeOnlyAccess } from '../../../utils/identity-access';
 import { friendlyUnavailablePageData, logPageLoadIssue, standbyContentFields } from '../../../utils/friendly-page-error';
+
+const RENDER_BATCH_SIZE = 10;
 
 type PageStatus = 'loading' | 'success' | 'empty' | 'error';
 type WetalkListItem = WetalkCover & { listKey: string; issueLabel: string; displayDate: string };
@@ -74,27 +82,41 @@ function filterByYear<T extends WetalkCover>(items: T[], yearLabel: string): T[]
 
 Page({
   allItems: [] as WetalkListItem[],
+  filteredItems: [] as WetalkListItem[],
+  listSignature: '',
+  loadSeq: 0,
+  skipShowRefresh: true,
 
   data: {
     pageStatus: 'loading' as PageStatus,
+    refreshing: false,
     readerVisible: false, readerIssueId: '',
     errorText: '',
     displayItems: [] as WetalkListItem[],
     yearOptions: ['All'] as string[],
     yearIndex: 0,
     selectedYear: 'All',
-    shareTitle: 'WeTalk News',
+    shareTitle: 'WeTalk',
     shareImage: '',
   },
 
   async onLoad() {
+    const snapshot = isEmployeeIdentity() ? readWetalkArchiveSnapshot() : null;
+    if (snapshot) {
+      this.applyItems(snapshot);
+    }
     if (!(await ensureEmployeeAccess('WeTalk'))) {
       return;
     }
-    void this.loadList();
+    if (snapshot && isWetalkArchiveFresh()) {
+      return;
+    }
+    void this.loadList(Boolean(snapshot));
   },
 
   onShow() {
+    const isFirstShow = this.skipShowRefresh;
+    this.skipShowRefresh = false;
     if (!getIdentitySessionSnapshot().ready) {
       return;
     }
@@ -102,50 +124,45 @@ Page({
       return;
     }
     // Returning from a detail/PDF view refreshes potentially expired cover URLs.
-    if (this.data.pageStatus !== 'loading') void this.loadList(true);
+    if (!isFirstShow && this.data.pageStatus !== 'loading' && !isWetalkArchiveFresh()) void this.loadList(true);
   },
 
   onShareAppMessage() {
     return {
-      title: this.data.shareTitle || 'WeTalk News',
+      title: this.data.shareTitle || 'WeTalk',
       path: '/subpackages/kb-life/wetalk/index',
       imageUrl: this.data.shareImage || undefined,
     };
   },
 
-  async loadList(silent = false) {
+  onScrollRefresh() {
+    void runScrollRefresh(this, () => this.loadList(true, true));
+  },
+
+  async loadList(silent = false, fromPullDown = false) {
     const keepContent =
       silent && this.data.pageStatus === 'success' && this.allItems.length > 0;
-    if (!keepContent) {
+    if (!keepContent && !(fromPullDown && this.data.pageStatus !== 'loading')) {
       this.setData({ pageStatus: 'loading', errorText: '' });
     }
+    const seq = ++this.loadSeq;
     try {
-      const [news, magazines] = await Promise.all([getWetalkIssues(), getWetalkMagazines()]);
-      const items = withListKey(sortByDateDesc(news.concat(magazines)));
-      const yearOptions = buildYearOptions(items);
-      const yearIndex = Math.min(this.data.yearIndex, Math.max(yearOptions.length - 1, 0));
-      const selectedYear = yearOptions[yearIndex] || 'All';
-      const displayItems = filterByYear(items, selectedYear);
-      const moduleEmpty = items.length === 0;
-      this.allItems = items;
-      this.setData({
-        displayItems,
-        yearOptions,
-        yearIndex,
-        selectedYear,
-        pageStatus: displayItems.length ? 'success' : 'empty',
-        ...(displayItems.length
-          ? { emptyTitle: '', emptyDesc: '' }
-          : moduleEmpty
-            ? standbyContentFields()
-            : { emptyTitle: '当前年份没有可展示的内容', emptyDesc: '换一个年份再看看', errorText: '' }),
-        shareTitle: items[0]?.title || 'WeTalk News',
-        shareImage: items[0]?.image || '',
-      });
-    } catch (error) {
-      if (keepContent) {
+      const covers = await fetchWetalkArchive();
+      if (seq !== this.loadSeq) {
         return;
       }
+      this.applyItems(covers);
+    } catch (error) {
+      if (seq !== this.loadSeq) {
+        return;
+      }
+      if (keepContent) {
+        if (fromPullDown) {
+          showRefreshFailed();
+        }
+        return;
+      }
+      this.listSignature = '';
       logPageLoadIssue('wetalk', error);
       if (handleIdentityAccessFailure(error, { kind: 'employee', title: 'WeTalk' })) {
         return;
@@ -154,15 +171,61 @@ Page({
     }
   },
 
+  applyItems(covers: WetalkCover[]) {
+    const signature = JSON.stringify(covers);
+    if (signature === this.listSignature && this.data.pageStatus !== 'loading') {
+      return;
+    }
+    this.listSignature = signature;
+    const items = withListKey(sortByDateDesc(covers));
+    const yearOptions = buildYearOptions(items);
+    const previousIndex = yearOptions.indexOf(this.data.selectedYear);
+    const yearIndex = previousIndex >= 0 ? previousIndex : 0;
+    const selectedYear = yearOptions[yearIndex] || 'All';
+    const filtered = filterByYear(items, selectedYear);
+    const renderCount = Math.max(RENDER_BATCH_SIZE, this.data.displayItems.length);
+    const moduleEmpty = items.length === 0;
+    this.allItems = items;
+    this.filteredItems = filtered;
+    this.setData({
+      displayItems: filtered.slice(0, renderCount),
+      yearOptions,
+      yearIndex,
+      selectedYear,
+      pageStatus: filtered.length ? 'success' : 'empty',
+      ...(filtered.length
+        ? { emptyTitle: '', emptyDesc: '' }
+        : moduleEmpty
+          ? standbyContentFields()
+          : { emptyTitle: '当前年份没有可展示的内容', emptyDesc: '换一个年份再看看', errorText: '' }),
+      shareTitle: items[0]?.title || 'WeTalk',
+      shareImage: items[0]?.image || '',
+    });
+  },
+
+  onReachListBottom() {
+    const shown = this.data.displayItems.length;
+    const filtered = this.filteredItems as WetalkListItem[];
+    if (shown >= filtered.length) {
+      return;
+    }
+    const patch: Record<string, WetalkListItem> = {};
+    filtered.slice(shown, shown + RENDER_BATCH_SIZE).forEach((item, offset) => {
+      patch[`displayItems[${shown + offset}]`] = item;
+    });
+    this.setData(patch);
+  },
+
   onYearChange(event: WechatMiniprogram.PickerChange) {
     const yearIndex = Number(event.detail.value);
     const selectedYear = this.data.yearOptions[yearIndex] || 'All';
     const allItems = this.allItems as WetalkListItem[];
     const displayItems = filterByYear<WetalkListItem>(allItems, selectedYear);
+    this.filteredItems = displayItems;
     this.setData({
       yearIndex,
       selectedYear,
-      displayItems,
+      displayItems: displayItems.slice(0, RENDER_BATCH_SIZE),
       pageStatus: displayItems.length ? 'success' : 'empty',
       ...(displayItems.length
         ? { emptyTitle: '', emptyDesc: '' }

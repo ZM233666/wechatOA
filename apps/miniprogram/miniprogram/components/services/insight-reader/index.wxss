@@ -36,6 +36,27 @@
   color: rgba(245, 234, 214, 0.92);
 }
 
+.insight-reader__error-body--card {
+  margin: 80rpx 32rpx 0;
+  padding: 24rpx 0;
+  border-radius: 24rpx;
+  background: #f5f7fa;
+}
+
+.insight-reader__pdf-btn {
+  margin: 0 auto 32rpx;
+  width: 360rpx;
+  height: 80rpx;
+  border-radius: 40rpx;
+  background: #003b70;
+  color: #ffffff;
+  font-size: 28rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .insight-reader__stage {
   position: relative;
   flex: 1;

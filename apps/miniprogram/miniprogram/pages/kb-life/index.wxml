@@ -69,15 +69,15 @@
     <view wx:else class="life-banner" bindtap="onCarePlaceholderTap">
       <image
         class="life-banner__image life-banner__image--placeholder"
-        src="/assets/images/kb-life/activities-in-china.jpg"
+        src="/assets/images/kb-life/activities-in-china.png"
         mode="aspectFill"
       ></image>
     </view>
 
     <view class="life-body">
       <view class="life-row">
-        <view class="wetalk tap-feedback" bindtap="onWetalkTap">
-          <text class="wetalk__label">WeTalk News</text>
+        <view class="wetalk tap-feedback" bindtouchstart="onWetalkTouchStart" bindtap="onWetalkTap">
+          <text class="wetalk__label">WeTalk</text>
           <view class="wetalk__cover">
             <image
               class="wetalk__cover-image"

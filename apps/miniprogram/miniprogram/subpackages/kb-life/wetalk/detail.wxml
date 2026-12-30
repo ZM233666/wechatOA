@@ -2,7 +2,7 @@
   <insight-reader wx:if="{{readerVisible}}" visible="{{true}}" source="wetalk"
     report-id="{{readerIssueId}}" has-nav-bar="{{false}}" bind:close="onReaderClose"></insight-reader>
   <block wx:if="{{!readerVisible}}">
-  <nav-brand title="WeTalk News" show-back="{{true}}"></nav-brand>
+  <nav-brand title="WeTalk" show-back="{{true}}"></nav-brand>
 
   <empty-state wx:if="{{pageStatus === 'loading'}}" title="正在加载文章"></empty-state>
   <view wx:elif="{{pageStatus === 'empty'}}" bindtap="onRetry">
@@ -17,7 +17,7 @@
       mode="widthFix"
     ></image>
     <view class="wetalk-detail__body">
-      <text class="wetalk-detail__badge">WeTalk News</text>
+      <text class="wetalk-detail__badge">WeTalk</text>
       <text class="wetalk-detail__title">{{article.title}}</text>
       <text class="wetalk-detail__meta">{{article.author ? article.author + ' · ' : ''}}{{article.publishTime}}</text>
       <text class="wetalk-detail__html">{{article.summary}}</text>

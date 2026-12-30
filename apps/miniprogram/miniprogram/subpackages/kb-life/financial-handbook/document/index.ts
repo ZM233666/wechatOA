@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../../../utils/pull-refresh';
 import {
   getFinancialGuidanceHandbook,
   type FinancialGuidanceSectionId,
@@ -46,8 +47,19 @@ Page({
     void this.loadSection(section);
   },
 
-  async loadSection(sectionId: FinancialGuidanceSectionId) {
-    this.setData({ pageStatus: 'loading', errorText: '' });
+  onPullDownRefresh() {
+    const sectionId = this.data.sectionId;
+    void runPullDownRefresh(
+      () => (sectionId ? this.loadSection(sectionId, true) : undefined),
+      ['kb-life:financial-handbook'],
+    );
+  },
+
+  async loadSection(sectionId: FinancialGuidanceSectionId, silent = false) {
+    const keepContent = silent && this.data.pageStatus === 'success';
+    if (!silent || this.data.pageStatus === 'loading') {
+      this.setData({ pageStatus: 'loading', errorText: '' });
+    }
     try {
       const handbook = await getFinancialGuidanceHandbook();
       const section = handbook.sections.find((item) => item.id === sectionId);
@@ -68,6 +80,10 @@ Page({
       logPageLoadIssue('financial-handbook-document', error);
       if (isIdentityAuthError(error)) {
         openIdentityBindingGuide('Guidance Docs');
+        return;
+      }
+      if (keepContent) {
+        showRefreshFailed();
         return;
       }
       this.setData(friendlyUnavailablePageData({ title: '暂无文档' }));

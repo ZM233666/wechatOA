@@ -1,3 +1,4 @@
+import { runScrollRefresh, showRefreshFailed } from '../../../utils/pull-refresh';
 import {
   getWetalkMagazines,
   type WetalkCover,
@@ -52,6 +53,7 @@ function toMagazineCards(items: WetalkCover[]): MagazineCardView[] {
 Page({
   data: {
     pageStatus: 'loading' as PageStatus,
+    refreshing: false,
     readerVisible: false, readerIssueId: '',
     errorText: '',
     items: [] as MagazineCardView[],
@@ -87,9 +89,13 @@ Page({
     };
   },
 
-  async loadList(silent = false) {
+  onScrollRefresh() {
+    void runScrollRefresh(this, () => this.loadList(true, true));
+  },
+
+  async loadList(silent = false, fromPullDown = false) {
     const keepContent = silent && this.data.pageStatus === 'success' && this.data.items.length > 0;
-    if (!keepContent) {
+    if (!keepContent && !(fromPullDown && this.data.pageStatus !== 'loading')) {
       this.setData({ pageStatus: 'loading', errorText: '' });
     }
     try {
@@ -108,6 +114,9 @@ Page({
       });
     } catch (error) {
       if (keepContent) {
+        if (fromPullDown) {
+          showRefreshFailed();
+        }
         return;
       }
       logPageLoadIssue('wetalk-magazine', error);

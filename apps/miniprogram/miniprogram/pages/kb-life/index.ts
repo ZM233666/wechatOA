@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../utils/pull-refresh';
 import { syncCustomTabBar } from '../../utils/custom-tab-bar';
 import {
   getCampusMap,
@@ -13,7 +14,7 @@ import {
   type WetalkCover,
 } from '../../services/kb-life.service';
 import { RequestError } from '../../types/api';
-import { readPersistedWetalkFeatured } from '../../services/wetalk.service';
+import { prefetchWetalkArchive, readPersistedWetalkFeatured } from '../../services/wetalk.service';
 import {
   getStoredCampusLocation,
   setStoredCampusLocation,
@@ -136,7 +137,7 @@ Page({
     /** 上层页面展示的最近 1 期 */
     wetalkFeatured: null as WetalkCover | null,
     wetalkMagazineCover: WETALK_MAGAZINE_COVER,
-    shareTitle: 'WeTalk News',
+    shareTitle: 'WeTalk',
     shareImage: '',
   },
 
@@ -167,7 +168,7 @@ Page({
         employeeServices: persisted.employeeServices,
         pageStatus: 'success',
         wetalkFeatured: shouldBlockWetalkForNonEmployee() ? null : wetalkFeatured,
-        shareTitle: wetalkFeatured?.title || 'WeTalk News',
+        shareTitle: wetalkFeatured?.title || 'WeTalk',
         shareImage: shouldBlockWetalkForNonEmployee()
           ? WETALK_MAGAZINE_COVER
           : wetalkFeatured?.image || '',
@@ -211,6 +212,15 @@ Page({
     }
   },
 
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => {
+      if (this.data.readerVisible || this.data.deniedVisible) {
+        return;
+      }
+      return this.loadEntries(true, true);
+    }, ['kb-life:', 'campus-map:']);
+  },
+
   onShareAppMessage() {
     return {
       title: this.data.shareTitle || 'WeTalk E-Magazine',
@@ -219,7 +229,7 @@ Page({
     };
   },
 
-  async loadEntries(silent = false) {
+  async loadEntries(silent = false, fromPullDown = false) {
     const keepContent =
       silent ||
       (this.data.pageStatus === 'success' &&
@@ -228,7 +238,7 @@ Page({
       this.setData({ pageStatus: 'loading' });
     }
     try {
-      const [result] = await Promise.all([getKbLifeEntries(), this.loadWetalkFeatured()]);
+      const [result] = await Promise.all([getKbLifeEntries(), this.loadWetalkFeatured(fromPullDown)]);
       const selectedLocation = getStoredCampusLocation(result.locations);
       const locationIndex = Math.max(result.locations.indexOf(selectedLocation), 0);
       const knownAvailability = readStoredCampusAvailability(selectedLocation);
@@ -247,9 +257,15 @@ Page({
         employeeServices: result.employeeServices,
         pageStatus: 'success',
       });
-      void this.refreshCampusAvailability(selectedLocation, result.campusServices);
+      const availability = this.refreshCampusAvailability(selectedLocation, result.campusServices);
+      if (fromPullDown) {
+        await availability;
+      }
     } catch (error) {
       if (keepContent) {
+        if (fromPullDown) {
+          showRefreshFailed();
+        }
         return;
       }
       logPageLoadIssue('kb-life', error);
@@ -258,15 +274,16 @@ Page({
   },
 
   /** 上层卡片：仅最近 1 个（接口已按 PDF 时间倒序） */
-  async loadWetalkFeatured() {
+  async loadWetalkFeatured(fromPullDown = false) {
     if (shouldBlockWetalkForNonEmployee()) {
       this.setData({
         wetalkFeatured: null,
-        shareTitle: 'WeTalk News',
+        shareTitle: 'WeTalk',
         shareImage: WETALK_MAGAZINE_COVER,
       });
       return null;
     }
+    prefetchWetalkArchive(fromPullDown);
     try {
       const featured = await getWetalkFeatured();
       this.setData({
@@ -276,6 +293,9 @@ Page({
       });
       return featured;
     } catch {
+      if (fromPullDown) {
+        return this.data.wetalkFeatured;
+      }
       this.setData({ wetalkFeatured: null });
       return null;
     }
@@ -442,6 +462,12 @@ Page({
       return;
     }
     wx.navigateTo({ url: target.path });
+  },
+
+  onWetalkTouchStart() {
+    if (!shouldBlockWetalkForNonEmployee()) {
+      prefetchWetalkArchive();
+    }
   },
 
   onWetalkTap() {

@@ -12,7 +12,9 @@
 
   <view wx:if="{{!readerVisible}}" class="insights">
     <empty-state wx:if="{{pageStatus === 'loading'}}" title="正在加载洞察"></empty-state>
-    <empty-state wx:elif="{{pageStatus === 'empty'}}" title="{{emptyTitle || '更多内容，即将与你分享'}}" description="{{emptyDesc}}"></empty-state>
+    <view wx:elif="{{pageStatus === 'empty'}}" bindtap="onRetry">
+      <empty-state title="{{emptyTitle || '更多内容，即将与你分享'}}" description="{{emptyDesc}}"></empty-state>
+    </view>
 
     <view wx:if="{{pageStatus === 'success'}}" class="insights__grid">
       <view

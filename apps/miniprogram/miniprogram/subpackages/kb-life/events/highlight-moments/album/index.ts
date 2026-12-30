@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../../../../utils/pull-refresh';
 import {
   getHighlightMomentAlbum,
   type HighlightMomentAlbumDetailView,
@@ -139,11 +140,22 @@ Page({
     }
   },
 
-  async loadAlbum() {
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => {
+      if (!this.data.albumId || this.data.viewerShow || this.pagingInFlight) {
+        return;
+      }
+      return this.loadAlbum(true);
+    }, ['kb-life:highlight-album:']);
+  },
+
+  async loadAlbum(fromPullDown = false) {
     const keepContent = this.data.pageStatus === 'success' && Boolean(this.data.album.coverImage);
     if (!keepContent) {
       this.setData({ pageStatus: 'loading', errorText: '' });
     }
+    const previousNextPage = this.nextPage;
+    const previousHasMore = this.hasMorePages;
     try {
       this.nextPage = 1;
       this.hasMorePages = false;
@@ -175,6 +187,11 @@ Page({
       }
     } catch (error) {
       if (keepContent) {
+        this.nextPage = previousNextPage;
+        this.hasMorePages = previousHasMore;
+        if (fromPullDown) {
+          showRefreshFailed();
+        }
         return;
       }
       logPageLoadIssue('highlight-moment-album', error);

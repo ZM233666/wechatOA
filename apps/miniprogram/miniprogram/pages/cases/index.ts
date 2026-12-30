@@ -1,3 +1,4 @@
+import { runPullDownRefresh } from '../../utils/pull-refresh';
 import { getCases, prefetchCaseDetail, type ProjectCaseView } from './cases.service';
 import { fallbackImageUrl } from '../../utils/format';
 import { friendlyUnavailablePageData, logPageLoadIssue, standbyContentFields } from '../../utils/friendly-page-error';
@@ -18,11 +19,15 @@ Page({
     void this.loadCases();
   },
 
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => this.loadCases(true), ['cases:list']);
+  },
+
   onUnload() {
     this.pageAlive = false;
   },
 
-  async loadCases() {
+  async loadCases(fromPullDown = false) {
     if (!this.pageAlive || this.requesting) {
       return;
     }
@@ -30,7 +35,7 @@ Page({
     const keepList = this.data.cases.length > 0;
     this.setData(
       keepList
-        ? { listRefreshing: true, errorText: '' }
+        ? { listRefreshing: !fromPullDown, errorText: '' }
         : { listRefreshing: false, pageStatus: 'loading', errorText: '' },
     );
     try {

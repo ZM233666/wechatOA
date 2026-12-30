@@ -1,3 +1,4 @@
+import { showRefreshFailed } from '../../utils/pull-refresh';
 import { getBrand, type BrandValue } from './brand.service';
 import { friendlyUnavailablePageData, logPageLoadIssue, standbyContentFields } from '../../utils/friendly-page-error';
 
@@ -52,6 +53,10 @@ Page({
       });
     } catch (error) {
       logPageLoadIssue('brand', error);
+      if (fromPullDown && this.data.pageStatus === 'success') {
+        showRefreshFailed();
+        return;
+      }
       this.setData({
         ...friendlyUnavailablePageData(),
       });

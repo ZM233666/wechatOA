@@ -5,7 +5,12 @@ import {
 } from '../../../services/services.service';
 import { getCampusMapAsReport, getWetalkIssueAsReport } from '../../../services/kb-life.service';
 import { prefetchWetalkReaderImages } from '../../../services/wetalk.service';
-import { friendlyUnavailablePageData, logPageLoadIssue } from '../../../utils/friendly-page-error';
+import {
+  friendlyUnavailablePageData,
+  logPageLoadIssue,
+  standbyPageData,
+} from '../../../utils/friendly-page-error';
+import { openRemotePdf } from '../../../utils/open-remote-pdf';
 import { handleIdentityAccessFailure, isIdentityAuthError } from '../../../utils/identity-access';
 
 type ReaderPage = InsightReportPageView & { thumbLabel: string };
@@ -199,6 +204,8 @@ Component({
     canPrev: false,
     canNext: false,
     pageStatus: 'idle' as 'idle' | 'loading' | 'success' | 'empty',
+    emptyInsight: false,
+    fallbackPdfUrl: '',
     emptyTitle: '暂无内容',
     emptyDesc: '当前暂无可展示的信息，请稍后再试。',
     errorText: '',
@@ -323,6 +330,8 @@ Component({
       self._loadingReportId = id;
       this.setData({
         pageStatus: 'loading',
+        emptyInsight: false,
+        fallbackPdfUrl: '',
         errorText: '',
         current: 0,
         flipping: false,
@@ -358,6 +367,20 @@ Component({
         }));
         if (!pages.length) {
           self._loadingReportId = '';
+          if (this.properties.source === 'insights') {
+            const fallbackPdfUrl = (report.pdfUrl || '').trim();
+            this.setData({
+              ...(fallbackPdfUrl
+                ? friendlyUnavailablePageData({
+                    title: report.title || 'KB Insights',
+                    description: '可打开 PDF 查看完整报告',
+                  })
+                : standbyPageData()),
+              emptyInsight: true,
+              fallbackPdfUrl,
+            });
+            return;
+          }
           this.setData(friendlyUnavailablePageData());
           return;
         }
@@ -796,10 +819,31 @@ Component({
 
     onRetryLoad() {
       const reportId = String(this.properties.reportId || '');
-      if (!reportId || this.data.pageStatus === 'loading') {
+      if (!reportId || this.data.pageStatus === 'loading' || this.data.emptyInsight) {
         return;
       }
       void this.loadReport(reportId);
+    },
+
+    async onOpenFallbackPdf() {
+      const self = this as WechatMiniprogram.Component.TrivialInstance & {
+        _openingPdf?: boolean;
+      };
+      const url = this.data.fallbackPdfUrl;
+      if (!url || self._openingPdf) {
+        return;
+      }
+      self._openingPdf = true;
+      try {
+        await openRemotePdf(url);
+      } catch (error) {
+        wx.showToast({
+          title: error instanceof Error && error.message ? error.message : 'PDF 打开失败，请稍后重试',
+          icon: 'none',
+        });
+      } finally {
+        self._openingPdf = false;
+      }
     },
 
     onClose() {

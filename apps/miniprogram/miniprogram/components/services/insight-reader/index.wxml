@@ -13,8 +13,11 @@
         </view>
       </view>
     </view>
-    <view class="insight-reader__error-body" bindtap="onRetryLoad">
+    <view class="insight-reader__error-body {{emptyInsight ? 'insight-reader__error-body--card' : ''}}" bindtap="onRetryLoad">
       <empty-state title="{{emptyTitle || '暂无内容'}}" description="{{emptyDesc || '点击重试'}}"></empty-state>
+      <view wx:if="{{fallbackPdfUrl}}" class="insight-reader__pdf-btn tap-feedback" catchtap="onOpenFallbackPdf">
+        <text>查看 PDF / View PDF</text>
+      </view>
     </view>
   </view>
 

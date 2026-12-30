@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../../utils/pull-refresh';
 import { getCanteen, type CanteenSection } from '../../../services/kb-life.service';
 import { KB_LIFE_NO_CONTENT_DESC, KB_LIFE_NO_CONTENT_TITLE } from '../constants/kb-life-empty';
 import { friendlyUnavailablePageData, logPageLoadIssue, standbyContentFields } from '../../../utils/friendly-page-error';
@@ -31,8 +32,15 @@ Page({
 
   location: '' as string,
 
-  async loadCanteen() {
-    this.setData({ pageStatus: 'loading' });
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => this.loadCanteen(true));
+  },
+
+  async loadCanteen(silent = false) {
+    const keepContent = silent && this.data.pageStatus === 'success';
+    if (!silent || this.data.pageStatus === 'loading') {
+      this.setData({ pageStatus: 'loading' });
+    }
     try {
       const result = await getCanteen(this.location);
       const hasMenu = result.sections.length > 0;
@@ -49,6 +57,10 @@ Page({
     } catch (error) {
       logPageLoadIssue('canteen', error);
       if (handleIdentityAccessFailure(error, { title: 'Canteen' })) {
+        return;
+      }
+      if (keepContent) {
+        showRefreshFailed();
         return;
       }
       this.setData(

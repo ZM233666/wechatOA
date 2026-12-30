@@ -11,8 +11,17 @@ import { toAssetUrl } from '../utils/format';
 import { getIdentitySessionRevision } from './identity-session.service';
 import { API_ENDPOINTS } from './endpoints';
 import { getLoginCodeQueryParams } from './identity-binding.service';
-import { readPersistedSnapshot, withPersistedStaleWhileRevalidate } from './persisted-swr';
-import { get, withRequestCache } from './request';
+import {
+  readPersistedSnapshot,
+  refreshPersistedSnapshot,
+  withPersistedStaleWhileRevalidate,
+} from './persisted-swr';
+import { get, invalidateRequestCache, withRequestCache } from './request';
+import { RequestError } from '../types/api';
+import { logWarn } from '../utils/logger';
+
+/** 首页 insightCovers 为空时，从报告列表补入的最多篇数 */
+const SERVICES_INSIGHT_FALLBACK_LIMIT = 4;
 
 export interface ServiceHeroCard {
   id: string;
@@ -227,6 +236,8 @@ export async function getMyDashboardModules(): Promise<MyDashboardModule[]> {
 export type ServicesPageView = {
   heroCards: ServiceHeroCard[];
   insightCovers: InsightCover[];
+  /** 首页无封面且补查报告列表失败 */
+  insightsLoadFailed?: boolean;
 };
 
 export function readPersistedServicesView(): ServicesPageView | null {
@@ -240,10 +251,36 @@ export async function enrichHeroCardsOnlineStatus(
   return enrichOnlineStatusFromExternalUrl(cards);
 }
 
-export async function getServices(): Promise<ServicesPageView> {
+async function loadServicesInsights(
+  covers: ServiceDto[] | undefined,
+): Promise<Pick<ServicesPageView, 'insightCovers' | 'insightsLoadFailed'>> {
+  if (covers?.length) {
+    return {
+      insightCovers: await Promise.all(
+        covers.map((item) => withInsightPageCover(mapInsightCover(item))),
+      ),
+      insightsLoadFailed: false,
+    };
+  }
+  try {
+    return {
+      insightCovers: await getInsightReports(SERVICES_INSIGHT_FALLBACK_LIMIT),
+      insightsLoadFailed: false,
+    };
+  } catch (error) {
+    if (error instanceof RequestError && error.statusCode === 404) {
+      return { insightCovers: [], insightsLoadFailed: false };
+    }
+    logWarn('services-insights-fallback', error instanceof Error ? error.message : String(error));
+    return { insightCovers: [], insightsLoadFailed: true };
+  }
+}
+
+export async function getServices(options?: { force?: boolean }): Promise<ServicesPageView> {
   const identityRevision = getIdentitySessionRevision();
   const cacheKey = TAB_CACHE_KEYS.services(identityRevision);
-  const view = await withPersistedStaleWhileRevalidate(cacheKey, TAB_CACHE_FRESH_MS, TAB_CACHE_STALE_MS, async () => {
+  const load = options?.force ? refreshPersistedSnapshot : withPersistedStaleWhileRevalidate;
+  const view = await load<ServicesPageView>(cacheKey, TAB_CACHE_FRESH_MS, TAB_CACHE_STALE_MS, async () => {
     const data = await get<ServicesPageDto>(API_ENDPOINTS.services);
     const heroCards = data.heroCards.map((item) => ({
       id: item.id,
@@ -260,9 +297,7 @@ export async function getServices(): Promise<ServicesPageView> {
     }));
     return {
       heroCards,
-      insightCovers: await Promise.all(
-        data.insightCovers.map((item) => withInsightPageCover(mapInsightCover(item))),
-      ),
+      ...(await loadServicesInsights(data.insightCovers)),
     };
   });
   return {
@@ -271,15 +306,18 @@ export async function getServices(): Promise<ServicesPageView> {
   };
 }
 
-export async function getInsightReports(): Promise<InsightCover[]> {
+export async function getInsightReports(limit?: number): Promise<InsightCover[]> {
   const data = await get<{ items: Array<Omit<InsightReportDto, 'pages'>> }>(
     API_ENDPOINTS.serviceInsights,
   );
-  return Promise.all(data.items.map((item) => withInsightPageCover(mapInsightCover(item))));
+  const items = data.items ?? [];
+  const visible = limit ? items.slice(0, limit) : items;
+  return Promise.all(visible.map((item) => withInsightPageCover(mapInsightCover(item))));
 }
 
 export async function getInsightReport(id: string): Promise<InsightReportView> {
-  return withRequestCache(`insight:${id}`, 5 * 60_000, async () => {
+  const cacheKey = `insight:${id}`;
+  const report = await withRequestCache(cacheKey, 5 * 60_000, async () => {
     const data = await get<InsightReportDto>(
       API_ENDPOINTS.serviceInsightDetail(id),
       {
@@ -319,4 +357,8 @@ export async function getInsightReport(id: string): Promise<InsightReportView> {
       })),
     };
   });
+  if (!report.pages.length) {
+    invalidateRequestCache(cacheKey);
+  }
+  return report;
 }

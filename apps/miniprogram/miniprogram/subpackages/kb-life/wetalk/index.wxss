@@ -31,6 +31,52 @@ page {
   box-sizing: border-box;
 }
 
+.wetalk-hub--hidden {
+  display: none;
+}
+
+.wetalk-skeleton {
+  height: 280rpx;
+  margin-bottom: 16rpx;
+  display: flex;
+  flex-direction: row;
+  border-radius: 8rpx 18rpx 18rpx 8rpx;
+  overflow: hidden;
+  background: #ffffff;
+  animation: wetalk-skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+.wetalk-skeleton__cover {
+  width: 244rpx;
+  flex-shrink: 0;
+  background: #dfe6ef;
+}
+
+.wetalk-skeleton__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 24rpx;
+}
+
+.wetalk-skeleton__line {
+  width: 80%;
+  height: 26rpx;
+  border-radius: 8rpx;
+  background: #e8edf3;
+}
+
+.wetalk-skeleton__line--short {
+  width: 40%;
+  margin-top: 20rpx;
+}
+
+@keyframes wetalk-skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
 .wetalk-section-head {
   display: flex;
   flex-direction: row;
@@ -136,7 +182,7 @@ page {
 }
 
 .book-card {
-  height: 228rpx;
+  height: 280rpx;
   margin-bottom: 16rpx;
   display: flex;
   flex-direction: row;
@@ -173,19 +219,25 @@ page {
 
 .book-card__cover {
   position: relative;
-  width: 34%;
   height: 100%;
+  width: 198rpx;
   flex-shrink: 0;
+  overflow: hidden;
   background: #1c140e;
 }
 
 .book-card__image {
-  width: 100%;
+  position: absolute;
+  top: 0;
+  right: 0;
   height: 100%;
+  width: 198rpx;
   display: block;
 }
 
 .book-card__image--empty {
+  left: 0;
+  width: 100%;
   background: #2a211b;
 }
 

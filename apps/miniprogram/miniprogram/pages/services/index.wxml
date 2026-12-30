@@ -18,7 +18,9 @@
 
   <view wx:if="{{!readerVisible && listVisible}}" class="insights-panel">
     <empty-state wx:if="{{listStatus === 'loading'}}" title="正在加载洞察"></empty-state>
-    <empty-state wx:elif="{{listStatus === 'empty'}}" title="{{emptyTitle || '暂无洞察报告'}}" description="{{emptyDesc}}"></empty-state>
+    <view wx:elif="{{listStatus === 'empty'}}" bindtap="onRetryInsightList">
+      <empty-state title="{{emptyTitle || '更多内容，即将与你分享'}}" description="{{emptyDesc}}"></empty-state>
+    </view>
     <view wx:if="{{listStatus === 'success'}}" class="insights-panel__grid">
       <view
         class="insight-cover tap-feedback"
@@ -42,7 +44,9 @@
 
   <view wx:if="{{!readerVisible && !listVisible}}" class="services">
     <empty-state wx:if="{{pageStatus === 'loading'}}" title="正在加载服务"></empty-state>
-    <empty-state wx:elif="{{pageStatus === 'empty'}}" title="{{emptyTitle || '暂无服务内容'}}" description="{{emptyDesc}}"></empty-state>
+    <view wx:elif="{{pageStatus === 'empty'}}" bindtap="onRetryServices">
+      <empty-state title="{{emptyTitle || '暂无服务内容'}}" description="{{emptyDesc}}"></empty-state>
+    </view>
     <block wx:if="{{pageStatus === 'success'}}">
     <view
       class="hero-card tap-feedback"
@@ -90,7 +94,15 @@
       </view>
 
       <view class="insights-card__body">
-      <view class="insights-card__grid">
+      <view wx:if="{{insightsLoadFailed}}" bindtap="onRetryInsights">
+        <empty-state title="暂无内容" description="点击重试"></empty-state>
+      </view>
+      <empty-state
+        wx:elif="{{insightCovers.length === 0}}"
+        title="更多内容，即将与你分享"
+        description="More to share with you soon"
+      ></empty-state>
+      <view wx:else class="insights-card__grid">
         <view
           class="insight-cover tap-feedback"
           wx:for="{{insightCovers}}"
@@ -111,7 +123,7 @@
       </view>
       </view>
 
-      <view class="insights-card__more tap-feedback" bindtap="onExploreMore">
+      <view wx:if="{{insightCovers.length > 0}}" class="insights-card__more tap-feedback" bindtap="onExploreMore">
         <text class="insights-card__more-text">探索更多</text>
       </view>
     </view>

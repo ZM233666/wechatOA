@@ -17,7 +17,8 @@
     </view>
   </view>
 
-  <scroll-view class="shuttle-list" scroll-y="{{true}}">
+  <scroll-view class="shuttle-list" scroll-y="{{true}}"
+    refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" refresher-background="#f5f7fa" bindrefresherrefresh="onScrollRefresh">
     <empty-state wx:if="{{pageStatus === 'loading'}}" title="正在加载班车信息"></empty-state>
     <empty-state
       wx:elif="{{pageStatus === 'empty'}}"

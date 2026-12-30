@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../../utils/pull-refresh';
 import { buildServiceFeatureIntroUrl } from '../../../constants/routes';
 import { isIdentityGuardBypassEnabled } from '../../../config/env';
 import { getMyDashboardModules, type MyDashboardModule } from '../../../services/services.service';
@@ -20,8 +21,15 @@ Page({
     void this.loadModules();
   },
 
-  async loadModules() {
-    this.setData({ pageStatus: 'loading', errorText: '' });
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => this.loadModules(true));
+  },
+
+  async loadModules(silent = false) {
+    const keepContent = silent && this.data.pageStatus === 'success';
+    if (!silent || this.data.pageStatus === 'loading') {
+      this.setData({ pageStatus: 'loading', errorText: '' });
+    }
     try {
       const modules = await getMyDashboardModules();
       if (!modules.length) {
@@ -38,6 +46,10 @@ Page({
         pageStatus: 'success',
       });
     } catch {
+      if (keepContent) {
+        showRefreshFailed();
+        return;
+      }
       this.setData({
         modules: [],
         pageStatus: 'error',

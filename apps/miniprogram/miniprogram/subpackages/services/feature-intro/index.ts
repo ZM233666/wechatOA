@@ -1,3 +1,5 @@
+import { syncIdentitySession } from '../../../services/identity-session.service';
+import { runScrollRefresh, showRefreshFailed } from '../../../utils/pull-refresh';
 import { DIGITAL_CBM_URL } from '../../../constants/digital-cbm';
 import { MY_DASHBOARD_PAGE_PATH } from '../../../constants/routes';
 import { getMyDashboardModules } from '../../../services/services.service';
@@ -41,6 +43,7 @@ const ENTER_COPY: Record<ServiceFeatureKey, { hintZh: string; hintEn: string; bu
 
 Page({
   data: {
+    refreshing: false,
     navTitle: '',
     subtitle: '',
     descZh: '',
@@ -99,7 +102,19 @@ Page({
     refreshIfIdentitySessionChanged(this, () => this.syncAccess());
   },
 
-  syncAccess() {
+  onScrollRefresh() {
+    void runScrollRefresh(this, () => this.refreshAccess());
+  },
+
+  async refreshAccess() {
+    if (!this.data.feature || !this.data.showAccessCard) {
+      return;
+    }
+    await syncIdentitySession({ force: true });
+    await this.syncAccess(true);
+  },
+
+  syncAccess(silent = false) {
     const seq = this._accessSeq + 1;
     this._accessSeq = seq;
     if (!hasStoredIdentityBinding()) {
@@ -110,11 +125,14 @@ Page({
       this.setData({ accessPanel: 'denied' });
       return;
     }
-    this.setData({ accessPanel: 'checking' });
-    void this.resolveFeatureContent(seq);
+    const keepContent = silent && this.data.accessPanel === 'enter';
+    if (!silent) {
+      this.setData({ accessPanel: 'checking' });
+    }
+    return this.resolveFeatureContent(seq, keepContent);
   },
 
-  async resolveFeatureContent(seq: number) {
+  async resolveFeatureContent(seq: number, keepContent = false) {
     try {
       const available = await this.featureHasContent();
       if (this._accessSeq !== seq) {
@@ -123,6 +141,10 @@ Page({
       this.setData({ accessPanel: available ? 'enter' : 'empty' });
     } catch (error) {
       if (this._accessSeq !== seq) {
+        return;
+      }
+      if (keepContent && !isIdentityAuthError(error)) {
+        showRefreshFailed();
         return;
       }
       this.setData({

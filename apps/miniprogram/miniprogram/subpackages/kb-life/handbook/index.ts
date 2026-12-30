@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../../utils/pull-refresh';
 import { getEmployeeHandbook } from '../../../services/kb-life.service';
 import { RequestError } from '../../../types/api';
 import { friendlyUnavailablePageData, logPageLoadIssue, standbyContentFields } from '../../../utils/friendly-page-error';
@@ -26,8 +27,15 @@ Page({
     void this.loadHandbook();
   },
 
-  async loadHandbook() {
-    this.setData({ pageStatus: 'loading', errorText: '' });
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => this.loadHandbook(true), ['kb-life:handbook']);
+  },
+
+  async loadHandbook(silent = false) {
+    const keepContent = silent && this.data.pageStatus === 'success';
+    if (!silent || this.data.pageStatus === 'loading') {
+      this.setData({ pageStatus: 'loading', errorText: '' });
+    }
     try {
       const handbook = await getEmployeeHandbook();
       if (!handbook.pdfUrl) {
@@ -46,6 +54,10 @@ Page({
       logPageLoadIssue('handbook', error);
       if (isIdentityAuthError(error)) {
         openIdentityBindingGuide('Emp Handbook');
+        return;
+      }
+      if (keepContent) {
+        showRefreshFailed();
         return;
       }
       this.setData(friendlyUnavailablePageData());

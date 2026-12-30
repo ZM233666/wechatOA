@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../utils/pull-refresh';
 import { syncCustomTabBar } from '../../utils/custom-tab-bar';
 import {
   getStoredIdentityBinding,
@@ -105,6 +106,19 @@ Page({
     }
   },
 
+  onPullDownRefresh() {
+    void runPullDownRefresh(async () => {
+      const { settingView, bindSheetVisible } = this.data;
+      if (settingView === 'main') {
+        await syncIdentitySession({ force: true }).catch(() => undefined);
+        await this.loadProfile(true);
+        this.refreshEmployeePrivacyMenu();
+      } else if (settingView === 'identity-binding' && !bindSheetVisible) {
+        await this.loadIdentityBindingState(true);
+      }
+    }, ['profile:']);
+  },
+
   /** 无权限页「前往身份绑定」：switchTab 后打开身份绑定视图 */
   consumeOpenIdentityBindingRequest(): boolean {
     let pending = '';
@@ -167,12 +181,18 @@ Page({
     });
   },
 
-  async loadIdentityBindingState() {
-    this.setData({ identityBindingLoading: true });
+  async loadIdentityBindingState(fromPullDown = false) {
+    if (!fromPullDown) {
+      this.setData({ identityBindingLoading: true });
+    }
     try {
       const record = await syncIdentitySession({ force: true });
       this.applyIdentityBindingRecord(record);
     } catch {
+      if (fromPullDown) {
+        showRefreshFailed();
+        return;
+      }
       this.applyIdentityBindingRecord(getStoredIdentityBinding());
     } finally {
       this.setData({ identityBindingLoading: false });
@@ -184,7 +204,7 @@ Page({
     this.refreshEmployeePrivacyMenu();
   },
 
-  async loadProfile() {
+  async loadProfile(fromPullDown = false) {
     const stored = getStoredIdentityBinding();
     let keepContent = this.data.pageStatus === 'success';
     const storedName = stored?.displayName || stored?.employeeNo || stored?.companyEmail || '';
@@ -214,6 +234,9 @@ Page({
     } catch {
       this.refreshEmployeePrivacyMenu();
       if (keepContent) {
+        if (fromPullDown) {
+          showRefreshFailed();
+        }
         return;
       }
       this.setData({

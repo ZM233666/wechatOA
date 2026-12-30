@@ -1,3 +1,4 @@
+import { runPullDownRefresh } from '../../utils/pull-refresh';
 import {
   getNewsList,
   prefetchNewsDetails,
@@ -28,6 +29,10 @@ Page({
     void this.bootstrap();
   },
 
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => this.loadNews(true, true));
+  },
+
   onUnload() {
     this.pageAlive = false;
   },
@@ -49,19 +54,21 @@ Page({
     void this.loadNews(true);
   },
 
-  async loadNews(reset: boolean) {
+  async loadNews(reset: boolean, fromPullDown = false) {
     if (!this.pageAlive || this.requesting) {
       return;
     }
     this.requesting = true;
     const keepList = reset && this.data.newsList.length > 0;
+    const previousPage = this.data.page;
+    const previousHasNext = this.data.hasNext;
     if (reset) {
       this.data.hasNext = false;
       this.data.loadingMore = false;
       this.setData(
         keepList
           ? {
-              listRefreshing: true,
+              listRefreshing: !fromPullDown,
               errorText: '',
               page: 1,
               hasNext: false,
@@ -116,7 +123,12 @@ Page({
       this.requesting = false;
       this.data.loadingMore = false;
       if (keepList) {
-        this.setData({ loadingMore: false, listRefreshing: false });
+        this.setData({
+          loadingMore: false,
+          listRefreshing: false,
+          page: previousPage,
+          hasNext: previousHasNext,
+        });
         wx.showToast({ title: '刷新失败，请稍后重试', icon: 'none' });
         return;
       }

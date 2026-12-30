@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../utils/pull-refresh';
 import { syncCustomTabBar } from '../../utils/custom-tab-bar';
 import { getApiBaseUrl } from '../../config/env';
 import { getHome, readPersistedHomeView } from '../../services/home.service';
@@ -67,11 +68,15 @@ Page({
     }
   },
 
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => this.loadHome(true, true), ['home:']);
+  },
+
   onUnload() {
     this.pageAlive = false;
   },
 
-  async loadHome(silent = false) {
+  async loadHome(silent = false, fromPullDown = false) {
     if (!this.pageAlive || this.requesting) {
       return;
     }
@@ -102,6 +107,9 @@ Page({
         return;
       }
       logPageLoadIssue('home', error);
+      if (keepContent && fromPullDown) {
+        showRefreshFailed();
+      }
       if (!keepContent) {
         this.setData({
           pageStatus: 'empty',

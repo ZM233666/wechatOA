@@ -39,7 +39,7 @@ page {
 }
 
 .event-detail__hero--highlights {
-  background: linear-gradient(90deg, #f59e0b 0%, #ea580c 100%);
+  background: linear-gradient(90deg, #00467f 0%, #003b70 52%, #001f3f 100%);
 }
 
 .event-detail__hero--highlights .event-detail__hero-icon {

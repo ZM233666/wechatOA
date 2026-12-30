@@ -2,14 +2,15 @@
   <insight-reader wx:if="{{readerVisible}}" visible="{{true}}" source="wetalk"
     report-id="{{readerIssueId}}" has-nav-bar="{{false}}" bind:close="onReaderClose"></insight-reader>
   <block wx:if="{{!readerVisible}}">
-  <nav-brand title="WeTalk News" show-back="{{true}}"></nav-brand>
+  <nav-brand title="WeTalk" show-back="{{true}}"></nav-brand>
+  </block>
 
-  <view class="wetalk-hub">
+  <view class="wetalk-hub {{readerVisible ? 'wetalk-hub--hidden' : ''}}">
     <view class="wetalk-news">
       <view class="wetalk-section-head">
         <view class="wetalk-section-head__left">
           <view class="wetalk-section-head__bar"></view>
-          <text class="wetalk-section-head__title">Latest News</text>
+          <text class="wetalk-section-head__title">Archive News</text>
         </view>
         <picker mode="selector" range="{{yearOptions}}" value="{{yearIndex}}" bindchange="onYearChange">
           <view class="wetalk-year tap-feedback">
@@ -19,8 +20,18 @@
         </picker>
       </view>
 
-      <scroll-view class="wetalk-news__scroll" scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
-        <empty-state wx:if="{{pageStatus === 'loading'}}" title="正在加载 WeTalk"></empty-state>
+      <scroll-view class="wetalk-news__scroll" scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}"
+        refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" refresher-background="#eef2f7" bindrefresherrefresh="onScrollRefresh"
+        lower-threshold="400" bindscrolltolower="onReachListBottom">
+        <block wx:if="{{pageStatus === 'loading'}}">
+          <view wx:for="{{[1, 2, 3, 4]}}" wx:key="*this" class="wetalk-skeleton">
+            <view class="wetalk-skeleton__cover"></view>
+            <view class="wetalk-skeleton__body">
+              <view class="wetalk-skeleton__line"></view>
+              <view class="wetalk-skeleton__line wetalk-skeleton__line--short"></view>
+            </view>
+          </view>
+        </block>
         <view wx:elif="{{pageStatus === 'empty'}}" bindtap="onRetry">
           <empty-state title="{{emptyTitle || '更多内容，即将与你分享'}}" description="{{emptyDesc}}"></empty-state>
         </view>
@@ -40,7 +51,7 @@
                 <text class="book-card__spine-text">Magazine</text>
               </view>
               <view class="book-card__cover">
-                <image wx:if="{{item.image}}" class="book-card__image" src="{{item.image}}" mode="aspectFill" lazy-load="{{true}}"></image>
+                <image wx:if="{{item.image}}" class="book-card__image" src="{{item.image}}" mode="heightFix" lazy-load="{{index >= 6}}"></image>
                 <view wx:else class="book-card__image book-card__image--empty"></view>
                 <view class="book-card__gutter"></view>
               </view>
@@ -59,7 +70,7 @@
               bindtap="onNewsTap"
             >
               <view class="news-card__cover">
-                <image wx:if="{{item.image}}" class="news-card__image" src="{{item.image}}" mode="aspectFill" lazy-load="{{true}}"></image>
+                <image wx:if="{{item.image}}" class="news-card__image" src="{{item.image}}" mode="aspectFill" lazy-load="{{index >= 6}}"></image>
                 <view wx:else class="news-card__image"></view>
               </view>
               <view class="news-card__body">
@@ -77,6 +88,5 @@
     </view>
   </view>
 
-  </block>
   <app-tab-bar></app-tab-bar>
 </view>

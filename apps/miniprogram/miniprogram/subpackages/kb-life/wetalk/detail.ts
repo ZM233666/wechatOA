@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../../utils/pull-refresh';
 import { getWetalkDetail, type WetalkItem } from '../../../services/wetalk.service';
 import {
   ensureEmployeeAccess,
@@ -21,15 +22,26 @@ Page({
     if (rejectEmployeeOnlyAccess('WeTalk')) return;
     if (this.data.articleId && this.data.pageStatus !== 'loading') void this.loadArticle(this.data.articleId);
   },
+  onPullDownRefresh() {
+    const { articleId, readerVisible } = this.data;
+    void runPullDownRefresh(() => (articleId && !readerVisible ? this.loadArticle(articleId, true) : undefined));
+  },
   onRetry() { void this.loadArticle(this.data.articleId); },
-  async loadArticle(id: string) {
-    this.setData({ pageStatus: 'loading', errorText: '', article: null });
+  async loadArticle(id: string, silent = false) {
+    const keepContent = silent && this.data.pageStatus === 'success';
+    if (!silent || this.data.pageStatus === 'loading') {
+      this.setData({ pageStatus: 'loading', errorText: '', article: null });
+    }
     try {
       const article = await getWetalkDetail('news', id);
       this.setData({ article, pageStatus: 'success' });
     } catch (error) {
       logPageLoadIssue('wetalk-detail', error);
       if (handleIdentityAccessFailure(error, { kind: 'employee', title: 'WeTalk' })) {
+        return;
+      }
+      if (keepContent) {
+        showRefreshFailed();
         return;
       }
       this.setData(friendlyUnavailablePageData());

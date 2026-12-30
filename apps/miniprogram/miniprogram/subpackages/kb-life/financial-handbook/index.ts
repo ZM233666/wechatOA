@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../../utils/pull-refresh';
 import {
   getFinancialGuidanceHandbook,
   type FinancialGuidanceSectionView,
@@ -44,8 +45,15 @@ Page({
     }
   },
 
-  async loadHandbook() {
-    this.setData({ pageStatus: 'loading', errorText: '' });
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => this.loadHandbook(true), ['kb-life:financial-handbook']);
+  },
+
+  async loadHandbook(silent = false) {
+    const keepContent = silent && this.data.pageStatus === 'success';
+    if (!silent || this.data.pageStatus === 'loading') {
+      this.setData({ pageStatus: 'loading', errorText: '' });
+    }
     try {
       const result = await getFinancialGuidanceHandbook();
       const empty =
@@ -65,6 +73,10 @@ Page({
       logPageLoadIssue('financial-handbook', error);
       if (isIdentityAuthError(error)) {
         openIdentityBindingGuide('Guidance Docs');
+        return;
+      }
+      if (keepContent) {
+        showRefreshFailed();
         return;
       }
       this.setData({

@@ -1,3 +1,4 @@
+import { runScrollRefresh, showRefreshFailed } from '../../../utils/pull-refresh';
 import {
   filterShuttleRoutes,
   getShuttle,
@@ -11,6 +12,7 @@ import { rejectVisitorCampusAccess } from '../../../utils/kb-life-access';
 
 Page({
   data: {
+    refreshing: false,
     location: '',
     keyword: '',
     routes: [] as ShuttleRoute[],
@@ -35,8 +37,15 @@ Page({
 
   location: '' as string,
 
-  async loadShuttle() {
-    this.setData({ pageStatus: 'loading' });
+  onScrollRefresh() {
+    void runScrollRefresh(this, () => this.loadShuttle(true));
+  },
+
+  async loadShuttle(silent = false) {
+    const keepContent = silent && this.data.pageStatus === 'success';
+    if (!silent || this.data.pageStatus === 'loading') {
+      this.setData({ pageStatus: 'loading' });
+    }
     try {
       const result = await getShuttle(this.location);
       if (result.routes.length === 0) {
@@ -60,6 +69,10 @@ Page({
     } catch (error) {
       logPageLoadIssue('shuttle-bus', error);
       if (handleIdentityAccessFailure(error, { title: 'Shuttle Bus' })) {
+        return;
+      }
+      if (keepContent) {
+        showRefreshFailed();
         return;
       }
       this.setData(

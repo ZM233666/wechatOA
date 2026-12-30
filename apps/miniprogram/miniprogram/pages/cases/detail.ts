@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../utils/pull-refresh';
 import { getCaseDetail, peekCaseDetail, type ProjectCaseView } from './cases.service';
 import { fallbackImageUrl } from '../../utils/format';
 import { friendlyUnavailablePageData, logPageLoadIssue } from '../../utils/friendly-page-error';
@@ -17,6 +18,10 @@ Page({
     this.pageAlive = true;
     this.setData({ caseId: query.id ?? '' });
     void this.loadDetail();
+  },
+
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => this.loadDetail(true), ['cases:detail:']);
   },
 
   onUnload() {
@@ -58,6 +63,7 @@ Page({
       this.requesting = false;
       logPageLoadIssue('case-detail', error);
       if (this.data.item) {
+        showRefreshFailed();
         return;
       }
       this.setData({

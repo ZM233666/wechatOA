@@ -3,17 +3,19 @@ page {
 }
 
 .page--feature-intro {
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   background: #f5f7fa;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  padding-bottom: calc(120rpx + env(safe-area-inset-bottom));
+  padding-bottom: 0;
 }
 
 .intro-scroll {
   flex: 1;
   height: 0;
+  min-height: 0;
 }
 
 .intro {

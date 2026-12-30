@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../../../utils/pull-refresh';
 import {
   getCompanyActivities,
   prefetchHighlightMomentAlbum,
@@ -252,7 +253,11 @@ Page({
     }
   },
 
-  async loadAlbums() {
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => this.loadAlbums(true), ['kb-life:activities', 'kb-life:highlight-album:']);
+  },
+
+  async loadAlbums(fromPullDown = false) {
     const keepContent = this.data.pageStatus === 'success' && this.data.section.albums.length > 0;
     if (!keepContent) {
       this.setData({ pageStatus: 'loading', errorText: '' });
@@ -262,6 +267,9 @@ Page({
       const section = cleanSection(result.highlightMoments);
       applySectionToPage(this as never, section, true);
     } catch (error) {
+      if (fromPullDown) {
+        showRefreshFailed();
+      }
       if (keepContent) {
         return;
       }

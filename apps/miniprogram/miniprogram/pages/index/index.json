@@ -1,4 +1,6 @@
 {
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
   "navigationStyle": "custom",
   "backgroundColor": "#ffffff",
   "usingComponents": {

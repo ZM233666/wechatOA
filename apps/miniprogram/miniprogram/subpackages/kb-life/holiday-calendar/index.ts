@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../../utils/pull-refresh';
 import {
   HOLIDAY_YEAR,
   MONTHS_CN,
@@ -56,7 +57,7 @@ Page({
     year: HOLIDAY_YEAR,
     weekdays: WEEKDAYS,
     todayKey: '',
-    pageStatus: 'loading' as 'loading' | 'success' | 'error',
+    pageStatus: 'loading' as 'loading' | 'success' | 'empty' | 'error',
     errorText: '',
     marks: {} as Record<string, HolidayMark>,
     ...getMonthView(HOLIDAY_YEAR, getDefaultMonthIndex(), {}, { minYear: HOLIDAY_YEAR, maxYear: HOLIDAY_YEAR }),
@@ -76,12 +77,20 @@ Page({
 
   location: '' as string,
 
-  async loadHoliday() {
-    this.setData({ pageStatus: 'loading' });
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => this.loadHoliday(true));
+  },
+
+  async loadHoliday(silent = false) {
+    const keepContent = silent && this.data.pageStatus === 'success';
+    if (!silent || this.data.pageStatus === 'loading') {
+      this.setData({ pageStatus: 'loading' });
+    }
     try {
       const result = await getHolidayCalendar(this.location);
       const todayKey = getTodayDateKey();
       const baseYear = result.year || HOLIDAY_YEAR;
+      const previousNextMarks = keepContent ? this.yearMarks[baseYear + 1] : undefined;
       this.yearMarks = groupMarksByYear(result.marks);
       if (!this.yearMarks[baseYear]) {
         this.yearMarks[baseYear] = {};
@@ -89,33 +98,54 @@ Page({
       this.minYear = baseYear;
       this.maxYear = Math.max(baseYear, ...Object.keys(this.yearMarks).map(Number));
       const today = new Date();
-      const initialYear = today.getFullYear() >= baseYear && today.getFullYear() <= this.maxYear
-        ? today.getFullYear()
-        : baseYear;
-      const initialMonth = today.getFullYear() === initialYear ? today.getMonth() : getDefaultMonthIndex(today);
+      const initialYear = keepContent
+        ? Math.max(this.data.year, baseYear)
+        : today.getFullYear() >= baseYear && today.getFullYear() <= this.maxYear
+          ? today.getFullYear()
+          : baseYear;
+      const initialMonth = keepContent
+        ? this.data.monthIndex
+        : today.getFullYear() === initialYear ? today.getMonth() : getDefaultMonthIndex(today);
+      const initialMarks =
+        this.yearMarks[initialYear] || (initialYear === baseYear + 1 ? previousNextMarks : undefined) || {};
       this.setData({
         location: result.location,
         todayKey,
-        marks: this.yearMarks[initialYear] || {},
+        marks: initialMarks,
         pageStatus: 'success',
         ...getMonthView(
           initialYear,
           initialMonth,
-          this.yearMarks[initialYear] || {},
-          { minYear: this.minYear, maxYear: this.maxYear },
+          initialMarks,
+          {
+            minYear: this.minYear,
+            maxYear: previousNextMarks ? Math.max(this.maxYear, baseYear + 1) : this.maxYear,
+          },
           todayKey,
         ),
       });
-      void this.loadFollowingYear(baseYear, result.location || this.location, todayKey);
+      const following = this.loadFollowingYear(baseYear, result.location || this.location, todayKey);
+      if (silent) {
+        await following;
+        if (previousNextMarks && !this.yearMarks[baseYear + 1]) {
+          this.yearMarks[baseYear + 1] = previousNextMarks;
+          this.maxYear = Math.max(this.maxYear, baseYear + 1);
+          this.refreshMonthNav(todayKey);
+        }
+        if (this.data.year > this.maxYear) {
+          this.showMonth(this.maxYear, 11);
+        }
+      }
     } catch (error) {
       logPageLoadIssue('holiday-calendar', error);
       if (handleIdentityAccessFailure(error, { title: 'Holiday' })) {
         return;
       }
-      this.setData({
-        pageStatus: 'empty',
-        ...friendlyUnavailablePageData(),
-      });
+      if (keepContent) {
+        showRefreshFailed();
+        return;
+      }
+      this.setData(friendlyUnavailablePageData());
     }
   },
 

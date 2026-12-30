@@ -1,3 +1,4 @@
+import { runPullDownRefresh, showRefreshFailed } from '../../../utils/pull-refresh';
 import { getGuidanceDocuments } from '../../../services/kb-life.service';
 import { friendlyUnavailablePageData, logPageLoadIssue, standbyContentFields } from '../../../utils/friendly-page-error';
 import { isIdentityAuthError, openIdentityBindingGuide, rejectNonEmployeeAccess } from '../../../utils/identity-access';
@@ -46,8 +47,15 @@ Page({
     }
   },
 
-  async loadItems() {
-    this.setData({ pageStatus: 'loading', errorText: '' });
+  onPullDownRefresh() {
+    void runPullDownRefresh(() => this.loadItems(true));
+  },
+
+  async loadItems(silent = false) {
+    const keepContent = silent && this.data.pageStatus === 'success';
+    if (!silent || this.data.pageStatus === 'loading') {
+      this.setData({ pageStatus: 'loading', errorText: '' });
+    }
     try {
       const result = await getGuidanceDocuments();
       const empty = result.items.length === 0;
@@ -60,6 +68,10 @@ Page({
       logPageLoadIssue('guidance', error);
       if (isIdentityAuthError(error)) {
         openIdentityBindingGuide('Guidance Docs');
+        return;
+      }
+      if (keepContent) {
+        showRefreshFailed();
         return;
       }
       this.setData(friendlyUnavailablePageData());

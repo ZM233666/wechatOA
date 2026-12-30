@@ -14,6 +14,7 @@ import { readPersistedSnapshot, withPersistedStaleWhileRevalidate } from './pers
 import { get, invalidateRequestCache, withRequestCache } from './request';
 import { RequestError } from '../types/api';
 import { openRemotePdf } from '../utils/open-remote-pdf';
+import { prefetchImageUrls } from '../utils/image-display-cache';
 
 export type WetalkType = 'news' | 'emagazine';
 export type WetalkContentKind = 'article' | 'pdf';
@@ -152,31 +153,124 @@ async function withReaderSession<T>(
   }
 }
 
-/** No persistent list/detail cache: these responses contain expiring asset URLs. */
-async function listCovers(type: WetalkType): Promise<WetalkCover[]> {
+async function fetchCoverPage(
+  type: WetalkType,
+  page: number,
+  headers: Record<string, string>,
+): Promise<{ covers: WetalkCover[]; total: number; limit: number }> {
   const endpoint = type === 'news' ? API_ENDPOINTS.kbLifeWetalk : API_ENDPOINTS.kbLifeWetalkMagazines;
-  const headers = await optionalIdentityHeaders();
-  const covers: WetalkCover[] = [];
-  let page = 1;
-  let received = 0;
-  while (true) {
-    const data = await get<WetalkList>(endpoint, { page, limit: 50 }, headers);
-    if (!data || !Array.isArray(data.items) || !Number.isInteger(data.total) || data.total < 0 ||
-      data.page !== page || !Number.isInteger(data.limit) || data.limit < 1 || data.limit > 100) {
-      throw new RequestError('WeTalk 列表响应格式错误');
-    }
-    data.items.forEach(item => {
-      assertItem(item, type);
-      covers.push(toWetalkCover(item, headers));
-    });
-    received += data.items.length;
-    if (received >= data.total) return covers;
-    if (data.items.length === 0) throw new RequestError('WeTalk 分页数据不完整');
-    page += 1;
+  const data = await get<WetalkList>(endpoint, { page, limit: 50 }, headers);
+  if (!data || !Array.isArray(data.items) || !Number.isInteger(data.total) || data.total < 0 ||
+    data.page !== page || !Number.isInteger(data.limit) || data.limit < 1 || data.limit > 100) {
+    throw new RequestError('WeTalk 列表响应格式错误');
   }
+  const covers = data.items.map((item) => {
+    assertItem(item, type);
+    return toWetalkCover(item, headers);
+  });
+  return { covers, total: data.total, limit: data.limit };
+}
+
+/** 列表接口可匿名访问，直接使用现有凭证，不等待重新登录。 */
+async function listCovers(type: WetalkType): Promise<WetalkCover[]> {
+  const headers = buildAuthorizationHeader();
+  const first = await fetchCoverPage(type, 1, headers);
+  const covers = first.covers.slice();
+  if (covers.length >= first.total) {
+    return covers;
+  }
+  if (covers.length === 0) throw new RequestError('WeTalk 分页数据不完整');
+  const pageCount = Math.ceil(first.total / first.limit);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(pageCount - 1, 0) }, (_, index) => fetchCoverPage(type, index + 2, headers)),
+  );
+  rest.forEach((result) => covers.push(...result.covers));
+  if (covers.length < first.total) throw new RequestError('WeTalk 分页数据不完整');
+  return covers;
 }
 export function getWetalkIssues(): Promise<WetalkCover[]> { return listCovers('news'); }
 export function getWetalkMagazines(): Promise<WetalkCover[]> { return listCovers('emagazine'); }
+
+const ARCHIVE_STORAGE_KEY = 'wetalkArchive:v1';
+const ARCHIVE_FRESH_MS = 60_000;
+const ARCHIVE_SNAPSHOT_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
+/** 带查询参数的封面地址可能过期，只短暂复用。 */
+const ARCHIVE_SIGNED_MAX_AGE_MS = 2 * 60_000;
+const ARCHIVE_PREFETCH_COVERS = 6;
+
+type WetalkArchiveSnapshot = { origin: string; savedAt: number; items: WetalkCover[] };
+let archiveSnapshot: WetalkArchiveSnapshot | null = null;
+let archiveRequest: Promise<WetalkCover[]> | null = null;
+
+function readArchiveSnapshot(): WetalkArchiveSnapshot | null {
+  if (!archiveSnapshot) {
+    try {
+      const raw = wx.getStorageSync(ARCHIVE_STORAGE_KEY) as WetalkArchiveSnapshot | '';
+      if (raw && typeof raw.savedAt === 'number' && Array.isArray(raw.items)) {
+        archiveSnapshot = raw;
+      }
+    } catch {
+      return null;
+    }
+  }
+  const snapshot = archiveSnapshot;
+  if (!snapshot || snapshot.origin !== getApiBaseUrl() || !snapshot.items.length) {
+    return null;
+  }
+  const signed = snapshot.items.some((item) => (item.image || '').includes('?'));
+  const maxAge = signed ? ARCHIVE_SIGNED_MAX_AGE_MS : ARCHIVE_SNAPSHOT_MAX_AGE_MS;
+  return Date.now() - snapshot.savedAt <= maxAge ? snapshot : null;
+}
+
+/** 同步读取上次的 WeTalk 列表，用于进入页面时立即展示。 */
+export function readWetalkArchiveSnapshot(): WetalkCover[] | null {
+  return readArchiveSnapshot()?.items ?? null;
+}
+
+export function isWetalkArchiveFresh(): boolean {
+  const snapshot = readArchiveSnapshot();
+  return Boolean(snapshot && Date.now() - snapshot.savedAt < ARCHIVE_FRESH_MS);
+}
+
+/** 拉取新闻与杂志合集；并发调用共用同一次请求。 */
+export function fetchWetalkArchive(): Promise<WetalkCover[]> {
+  if (archiveRequest) {
+    return archiveRequest;
+  }
+  const origin = getApiBaseUrl();
+  const current = (async () => {
+    try {
+      const [news, magazines] = await Promise.all([getWetalkIssues(), getWetalkMagazines()]);
+      const items = news.concat(magazines);
+      archiveSnapshot = { origin, savedAt: Date.now(), items };
+      try {
+        wx.setStorageSync(ARCHIVE_STORAGE_KEY, archiveSnapshot);
+      } catch {
+        // 存储不可用时仅保留内存缓存
+      }
+      return items;
+    } finally {
+      archiveRequest = null;
+    }
+  })();
+  archiveRequest = current;
+  return current;
+}
+
+/** 在进入 WeTalk 前预取列表和首屏封面。 */
+export function prefetchWetalkArchive(force = false): void {
+  const cached = readWetalkArchiveSnapshot();
+  const source = !force && cached && isWetalkArchiveFresh() ? Promise.resolve(cached) : fetchWetalkArchive();
+  void source
+    .then((items) => {
+      const latest = items
+        .slice()
+        .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))
+        .slice(0, ARCHIVE_PREFETCH_COVERS);
+      prefetchImageUrls(latest.map((item) => item.image));
+    })
+    .catch(() => undefined);
+}
 export function readPersistedWetalkFeatured(): WetalkCover | null {
   const value = readPersistedSnapshot<WetalkCover | null>(
     TAB_CACHE_KEYS.kbLifeWetalkFeatured,

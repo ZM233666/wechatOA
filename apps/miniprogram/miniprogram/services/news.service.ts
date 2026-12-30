@@ -152,7 +152,10 @@ export function peekNewsDetail(id: string): NewsDetailView | null {
   return cached.value;
 }
 
-export async function getNewsDetail(id: string): Promise<NewsDetailView> {
+export async function getNewsDetail(id: string, force = false): Promise<NewsDetailView> {
+  if (force) {
+    newsDetailCache.delete(id);
+  }
   const cached = newsDetailCache.get(id);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.value;
